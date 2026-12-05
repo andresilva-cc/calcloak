@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { eq, lt } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 import type { getDb } from '@calcloak/shared/db';
 import { sessions } from '@calcloak/shared/schema';
@@ -44,9 +44,4 @@ export async function rotateSession(db: Db, oldSessionId: string): Promise<{ new
 
 export async function deleteSession(db: Db, sessionId: string): Promise<void> {
   await db.delete(sessions).where(eq(sessions.id, sessionId));
-}
-
-export async function pruneExpiredSessions(db: Db): Promise<void> {
-  const now = new Date().toISOString();
-  await db.delete(sessions).where(lt(sessions.expiresAt, now));
 }

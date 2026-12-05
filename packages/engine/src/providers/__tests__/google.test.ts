@@ -9,6 +9,7 @@ vi.mock('googleapis', () => {
   const mockPatch = vi.fn();
   const mockDelete = vi.fn();
   const mockChannelsStop = vi.fn();
+  const mockInstances = vi.fn();
   return {
     google: {
       calendar: () => ({
@@ -17,6 +18,7 @@ vi.mock('googleapis', () => {
           list: mockList,
           patch: mockPatch,
           delete: mockDelete,
+          instances: mockInstances,
         },
         channels: {
           stop: mockChannelsStop,
@@ -28,6 +30,7 @@ vi.mock('googleapis', () => {
     __mockPatch: mockPatch,
     __mockDelete: mockDelete,
     __mockChannelsStop: mockChannelsStop,
+    __mockInstances: mockInstances,
   };
 });
 
@@ -42,12 +45,14 @@ const googlapisMod = await import('googleapis') as unknown as {
   __mockPatch: ReturnType<typeof vi.fn>;
   __mockDelete: ReturnType<typeof vi.fn>;
   __mockChannelsStop: ReturnType<typeof vi.fn>;
+  __mockInstances: ReturnType<typeof vi.fn>;
 };
 const mockInsert = googlapisMod.__mockInsert;
 const mockList = googlapisMod.__mockList;
 const mockPatch = googlapisMod.__mockPatch;
 const mockDelete = googlapisMod.__mockDelete;
 const mockChannelsStop = googlapisMod.__mockChannelsStop;
+const mockInstances = googlapisMod.__mockInstances;
 
 function makeOAuth2Client() {
   return { on: vi.fn() } as unknown as OAuth2Client;
@@ -260,6 +265,65 @@ describe('GoogleCalendarProvider', () => {
   // ─── unsubscribeWebhook ──────────────────────────────────────────────────────
 
   // ─── listEvents — 403/404 error classification ────────────────────────────
+
+  describe('source event field allowlist', () => {
+    // Hard-coded on purpose: widening what Calcloak reads from source calendars must be a
+    // deliberate change to these expectations (and to the Privacy Policy), never a side effect.
+    const EXPECTED_EVENT_FIELDS = 'id,start(date,dateTime),end(date,dateTime),status,transparency,extendedProperties/private,recurrence,recurringEventId';
+    const PERSONAL_FIELDS = ['summary', 'description', 'attendees', 'location', 'organizer', 'creator', 'conferenceData', 'attachments'];
+
+    it('listEvents requests only the fields sync reads, plus paging and sync tokens', async () => {
+      mockList.mockResolvedValueOnce({ data: { items: [], nextSyncToken: 'tok' } });
+
+      await provider.listEvents({ calendarId: 'cal-1', timeMin: '2026-01-01T00:00:00Z', timeMax: '2026-02-01T00:00:00Z', singleEvents: false });
+
+      const args = mockList.mock.calls[0]![0] as { fields?: string };
+      expect(args.fields).toBe(`items(${EXPECTED_EVENT_FIELDS}),nextPageToken,nextSyncToken`);
+      for (const field of PERSONAL_FIELDS) {
+        expect(args.fields).not.toContain(field);
+      }
+    });
+
+    it('listEvents keeps the field restriction on incremental (syncToken) calls', async () => {
+      mockList.mockResolvedValueOnce({ data: { items: [], nextSyncToken: 'tok2' } });
+
+      const result = await provider.listEvents({ calendarId: 'cal-1', syncToken: 'tok' });
+
+      const args = mockList.mock.calls[0]![0] as { fields?: string };
+      expect(args.fields).toBe(`items(${EXPECTED_EVENT_FIELDS}),nextPageToken,nextSyncToken`);
+      expect(result.nextSyncToken).toBe('tok2');
+    });
+
+    it('listInstances requests only the fields sync reads, plus the page token', async () => {
+      mockInstances.mockResolvedValueOnce({ data: { items: [] } });
+
+      await provider.listInstances({ calendarId: 'cal-1', recurringEventId: 'rec-1', timeMin: '2026-01-01T00:00:00Z', timeMax: '2026-02-01T00:00:00Z' });
+
+      const args = mockInstances.mock.calls[0]![0] as { fields?: string };
+      expect(args.fields).toBe(`items(${EXPECTED_EVENT_FIELDS}),nextPageToken`);
+      for (const field of PERSONAL_FIELDS) {
+        expect(args.fields).not.toContain(field);
+      }
+    });
+
+    it('still maps managed-block markers from the restricted extendedProperties', async () => {
+      mockList.mockResolvedValueOnce({
+        data: {
+          items: [{
+            id: 'evt-1',
+            start: { dateTime: '2026-01-05T10:00:00Z' },
+            end: { dateTime: '2026-01-05T11:00:00Z' },
+            status: 'confirmed',
+            extendedProperties: { private: { calcloak_managed: 'true', calcloak_source_event_id: 'src-1' } },
+          }],
+        },
+      });
+
+      const result = await provider.listEvents({ calendarId: 'cal-1' });
+
+      expect(result.events[0]).toMatchObject({ id: 'evt-1', isCalcloakManaged: true, sourceEventId: 'src-1', summary: null });
+    });
+  });
 
   describe('listEvents() — 403 / 404 classification', () => {
     it('throws PermissionError when listEvents returns HTTP 403', async () => {

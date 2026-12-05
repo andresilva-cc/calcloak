@@ -190,6 +190,9 @@ function mapGraphEvent(event: GraphEvent, includeDriftFields = false): CalendarE
   return base;
 }
 
+// Only what mapGraphEvent reads; usable on /instances only, since calendarView/delta doesn't support $select.
+export const SOURCE_INSTANCES_SELECT = 'id,isAllDay,isCancelled,type,seriesMasterId,showAs,responseStatus,start,end';
+
 async function handleGraphResponse(res: Response, calendarId: string, isDeltaCall: boolean): Promise<GraphListResponse> {
   if (res.ok) {
     return res.json() as Promise<GraphListResponse>;
@@ -296,7 +299,7 @@ export class MicrosoftCalendarProvider implements CalendarProvider {
     }
     else {
       // Use calendarView/delta — accepts startDateTime/endDateTime directly and returns @odata.deltaLink.
-      // Note: delta endpoints don't support $filter or $expand, so singleValueExtendedProperties
+      // Note: delta endpoints don't support $select, $filter or $expand, so singleValueExtendedProperties
       // are not expanded here; isCalcloakManaged defaults to false for all events, which is correct
       // for Microsoft-as-source (Calcloak never writes to source calendars).
       const queryParams: string[] = [];
@@ -352,7 +355,8 @@ export class MicrosoftCalendarProvider implements CalendarProvider {
   }): Promise<CalendarEvent[]> {
     const initialUrl
       = `${GRAPH_BASE}/calendars/${encodeURIComponent(params.calendarId)}/events/${encodeURIComponent(params.recurringEventId)}/instances`
-        + `?startDateTime=${encodeURIComponent(params.timeMin)}&endDateTime=${encodeURIComponent(params.timeMax)}`;
+        + `?startDateTime=${encodeURIComponent(params.timeMin)}&endDateTime=${encodeURIComponent(params.timeMax)}`
+        + `&$select=${SOURCE_INSTANCES_SELECT}`;
 
     try {
       const allInstances: CalendarEvent[] = [];

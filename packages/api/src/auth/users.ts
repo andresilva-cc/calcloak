@@ -31,7 +31,7 @@ async function anyUserExists(db: Db | Tx): Promise<boolean> {
  * approval gate. That path holds a transaction-scoped advisory lock, so two
  * simultaneous first sign-ups can't both see an empty table.
  */
-export async function findOrCreateUser(db: Db, email: string): Promise<{ id: string; role: string }> {
+export async function findOrCreateUser(db: Db, email: string): Promise<{ id: string; role: string; status: string }> {
   const now = new Date().toISOString();
   const userId = randomUUID();
   const regular: NewUserFields = { role: 'user', status: isInviteOnlyRegistration() ? 'pending_invite' : 'active' };
@@ -80,5 +80,5 @@ export async function findOrCreateUser(db: Db, email: string): Promise<{ id: str
     void sendEmail({ to: email, subject: welcome.subject, react: welcome.react });
   }
 
-  return { id: row.id, role: row.role };
+  return { id: row.id, role: row.role, status: row.status };
 }

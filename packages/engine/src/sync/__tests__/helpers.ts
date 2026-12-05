@@ -23,6 +23,8 @@ export type MockStore = {
   auditEvents: Map<string, AuditEvent>;
   workerHeartbeats: Map<string, WorkerHeartbeat>;
   userLastWindowRefreshAt: Map<string, string>;
+  userStatuses: Map<string, string>;
+  sessions: Map<string, { userId: string; expiresAt: string }>;
 };
 
 function now(): string {
@@ -41,6 +43,8 @@ function createStore(): MockStore {
     auditEvents: new Map(),
     workerHeartbeats: new Map(),
     userLastWindowRefreshAt: new Map(),
+    userStatuses: new Map(),
+    sessions: new Map(),
   };
 }
 
@@ -90,6 +94,10 @@ function createMockRepository(store: MockStore): ReturnType<typeof createReposit
     getAccountById(id) {
       const account = store.accounts.get(id);
       return Promise.resolve(account?.deletedAt === null ? account : undefined);
+    },
+
+    getAccountByIdIncludingDisconnected(id) {
+      return Promise.resolve(store.accounts.get(id));
     },
 
     getAccountByProviderEmail(provider, email) {
@@ -897,6 +905,48 @@ function createMockRepository(store: MockStore): ReturnType<typeof createReposit
       for (const [id, notif] of store.notifications) {
         if (notif.createdAt < before) {
           store.notifications.delete(id);
+        }
+      }
+      return Promise.resolve();
+    },
+
+    getUserIdsByStatus(status) {
+      return Promise.resolve([...store.userStatuses].filter(([, s]) => s === status).map(([id]) => id));
+    },
+
+    getAllAccountIdsByUserId(userId) {
+      return Promise.resolve([...store.accounts.values()].filter(a => a.userId === userId).map(a => a.id));
+    },
+
+    getUserStatus(userId) {
+      return Promise.resolve(store.userStatuses.get(userId));
+    },
+
+    finalizeUserDeletion(userId) {
+      if (store.userStatuses.get(userId) !== 'deleting') {
+        return Promise.resolve(false);
+      }
+      if ([...store.accounts.values()].some(a => a.userId === userId)) {
+        return Promise.resolve(false);
+      }
+      for (const [id, session] of store.sessions) {
+        if (session.userId === userId) {
+          store.sessions.delete(id);
+        }
+      }
+      for (const [id, notif] of store.notifications) {
+        if (notif.userId === userId) {
+          store.notifications.delete(id);
+        }
+      }
+      store.userStatuses.delete(userId);
+      return Promise.resolve(true);
+    },
+
+    pruneExpiredSessions(now = new Date()) {
+      for (const [id, session] of store.sessions) {
+        if (session.expiresAt < now.toISOString()) {
+          store.sessions.delete(id);
         }
       }
       return Promise.resolve();

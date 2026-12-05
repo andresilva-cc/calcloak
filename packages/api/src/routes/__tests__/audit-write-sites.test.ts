@@ -204,6 +204,7 @@ vi.mock('@calcloak/engine/sync/queue', () => ({
 vi.mock('@calcloak/engine/db/repository', () => ({
   createRepository: vi.fn().mockReturnValue({
     getSourceCalendarIdsForAccount: vi.fn().mockResolvedValue([]),
+    finalizeUserDeletion: vi.fn().mockResolvedValue(true),
   }),
 }));
 
@@ -595,6 +596,76 @@ describe('accounts write sites — oauth_disconnected', () => {
   });
 });
 
+describe('accounts write sites — oauth_disconnected via /cleanup', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubEnv('JWT_SECRET', VALID_JWT_SECRET);
+    vi.stubEnv('REDIS_URL', 'redis://localhost:6379');
+    auditEventMock.mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('emits oauth_disconnected with provider and accountId on POST /v1/accounts/:accountId/cleanup', async () => {
+    const mockDb = {
+      select: vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([{ id: 'account-ws-2', userId: 'user-123', provider: 'microsoft' }]),
+        }),
+      }),
+      update: vi.fn().mockReturnValue({ set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }) }),
+      insert: vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) }),
+    };
+
+    const { accountsRouter } = await import('../../routes/accounts.js');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const app = new Hono<any>();
+    app.use('*', async (c, next) => {
+      c.set('db', mockDb as never);
+      await next();
+    });
+    app.route('/v1/accounts', accountsRouter);
+
+    const res = await app.request('/v1/accounts/account-ws-2/cleanup', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer fake-valid-token' },
+    });
+
+    expect(res.status).toBe(202);
+    await Promise.resolve();
+    const call = auditEventMock.mock.calls.find(
+      c => (c as unknown as [unknown, { eventType: string }])[1]?.eventType === 'oauth_disconnected',
+    ) as unknown as [unknown, { userId: string; externalSystem: string; metadata: Record<string, unknown> }] | undefined;
+    expect(call).toBeDefined();
+    expect(call![1]).toMatchObject({ userId: 'user-123', externalSystem: 'microsoft', metadata: { accountId: 'account-ws-2' } });
+  });
+
+  it('does not audit when the account is not found', async () => {
+    const mockDb = {
+      select: vi.fn().mockReturnValue({ from: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }) }),
+    };
+
+    const { accountsRouter } = await import('../../routes/accounts.js');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const app = new Hono<any>();
+    app.use('*', async (c, next) => {
+      c.set('db', mockDb as never);
+      await next();
+    });
+    app.route('/v1/accounts', accountsRouter);
+
+    const res = await app.request('/v1/accounts/missing/cleanup', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer fake-valid-token' },
+    });
+
+    expect(res.status).toBe(404);
+    expect(auditEventMock).not.toHaveBeenCalled();
+  });
+});
+
 // ── Users write-site tests ────────────────────────────────────────────────────
 
 describe('users write sites', () => {
@@ -613,8 +684,57 @@ describe('users write sites', () => {
     vi.unstubAllEnvs();
   });
 
+  // status flips active → deleting on the first DELETE, so a retry sees 'deleting'.
+  function makeDeletionDb(initialStatus: string) {
+    let status = initialStatus;
+    return makeMockDb({
+      select: vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockImplementation(() => Promise.resolve([{ status, id: 'acc-1' }])),
+          innerJoin: vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({}) }),
+        }),
+      }),
+      transaction: vi.fn().mockImplementation((fn: (tx: unknown) => Promise<unknown>) => fn({
+        update: vi.fn().mockReturnValue({
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockImplementation(() => {
+              const transitioned = status === 'active';
+              status = 'deleting';
+              return { returning: vi.fn().mockResolvedValue(transitioned ? [{ id: USER_ID }] : []), then: (r: (v: unknown) => void) => r(undefined) };
+            }),
+          }),
+        }),
+        delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
+      })),
+    });
+  }
+
+  it('emits user_deleted once, and not again on a retried DELETE /v1/users/me', async () => {
+    const mockDb = makeDeletionDb('active');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const app = new Hono<any>();
+    app.use('*', async (c, next) => {
+      c.set('db', mockDb as never);
+      await next();
+    });
+    app.route('/v1/users', usersRouter as never);
+    app.onError(errorHandler);
+
+    const first = await app.request('/v1/users/me', { method: 'DELETE', headers: { Authorization: 'Bearer fake-valid-token' } });
+    const retry = await app.request('/v1/users/me', { method: 'DELETE', headers: { Authorization: 'Bearer fake-valid-token' } });
+
+    expect(first.status).toBe(202);
+    expect(retry.status).toBe(202);
+    await Promise.resolve();
+    const deleteCalls = auditEventMock.mock.calls.filter(
+      call => (call as unknown as [unknown, { eventType: string }])[1]?.eventType === 'user_deleted',
+    );
+    expect(deleteCalls).toHaveLength(1);
+    expect((deleteCalls[0] as unknown as [unknown, { userId: string | null; metadata: Record<string, unknown> }])[1]).toMatchObject({ userId: null, metadata: { deletedUserId: USER_ID } });
+  });
+
   it('emits user_deleted on DELETE /v1/users/me', async () => {
-    const mockDb = makeMockDb();
+    const mockDb = makeDeletionDb('active');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const app = new Hono<any>();
     app.use('*', async (c, next) => {
@@ -631,7 +751,7 @@ describe('users write sites', () => {
       headers: { Authorization: `Bearer ${token}` },
     });
 
-    expect(res.status).toBe(204);
+    expect(res.status).toBe(202);
     await Promise.resolve();
     const deleteCall = auditEventMock.mock.calls.find(
       call => (call as unknown as [unknown, { eventType: string }])[1]?.eventType === 'user_deleted',

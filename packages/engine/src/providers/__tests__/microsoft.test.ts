@@ -98,6 +98,15 @@ describe('MicrosoftCalendarProvider', () => {
       expect((options.headers as Record<string, string>)['Prefer']).toContain('outlook.timezone="UTC"');
     });
 
+    it('does not send $select to calendarView/delta (Graph does not support it there)', async () => {
+      fetchMock.mockResolvedValueOnce(mockJsonResponse({ value: [] }));
+
+      await provider.listEvents({ calendarId: 'cal-1', timeMin: '2026-03-01T00:00:00Z', timeMax: '2026-03-31T00:00:00Z' });
+
+      const [url] = fetchMock.mock.calls[0] as [string, unknown];
+      expect(url).not.toContain('$select');
+    });
+
     it('maps Graph event fields to CalendarEvent correctly', async () => {
       const graphEvent = makeGraphEvent({
         id: 'evt-abc',
@@ -389,6 +398,25 @@ describe('MicrosoftCalendarProvider', () => {
       expect(url).toContain('endDateTime');
       expect(result).toHaveLength(1);
       expect(result[0]!.id).toBe('instance-1');
+    });
+
+    it('requests only the event properties sync reads via $select', async () => {
+      fetchMock.mockResolvedValueOnce(mockJsonResponse({ value: [] }));
+
+      await provider.listInstances({
+        calendarId: 'cal-1',
+        recurringEventId: 'evt-recur',
+        timeMin: '2026-03-01T00:00:00Z',
+        timeMax: '2026-03-31T00:00:00Z',
+      });
+
+      const [url] = fetchMock.mock.calls[0] as [string, unknown];
+      const select = new URL(url).searchParams.get('$select');
+      // Hard-coded on purpose: widening what Calcloak reads from source calendars must be deliberate.
+      expect(select).toBe('id,isAllDay,isCancelled,type,seriesMasterId,showAs,responseStatus,start,end');
+      for (const field of ['subject', 'body', 'bodyPreview', 'attendees', 'location', 'organizer', 'onlineMeeting']) {
+        expect(select!.split(',')).not.toContain(field);
+      }
     });
 
     it('throws and does not fetch evil URL when @odata.nextLink points off-origin', async () => {

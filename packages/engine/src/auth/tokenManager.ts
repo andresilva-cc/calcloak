@@ -482,6 +482,11 @@ async function releaseRefreshLock(redis: Redis, accountId: string, lockValue: st
   await redis.eval(luaScript, 1, lockKey, lockValue);
 }
 
+export interface EnsureValidTokenOptions {
+  /** Only for cleanup of a disconnected account (deleted_at set): its tokens remove its own busy blocks. */
+  includeDisconnected?: boolean;
+}
+
 /**
  * ensureValidToken — public API.
  *
@@ -497,6 +502,7 @@ export async function ensureValidToken(
   repo: ReturnType<typeof createRepository>,
   db?: Db,
   redis?: Redis | null,
+  opts: EnsureValidTokenOptions = {},
 ): Promise<ValidToken> {
   if (account.status === 'needs_reauth') {
     logger.warn({ email: account.email }, 'Account needs re-authentication, skipping');
@@ -507,7 +513,7 @@ export async function ensureValidToken(
   // Without a lock, two concurrent workers can both decide to refresh and the
   // second write overwrites with the consumed (first) Google refresh token.
   if (redis) {
-    return ensureValidTokenWithLock(account, repo, db, redis);
+    return ensureValidTokenWithLock(account, repo, db, redis, opts);
   }
 
   if (account.provider === 'microsoft') {
@@ -536,7 +542,9 @@ async function ensureValidTokenWithLock(
   repo: ReturnType<typeof createRepository>,
   db: Db | undefined,
   redis: Redis,
+  opts: EnsureValidTokenOptions,
 ): Promise<ValidToken> {
+  const reloadAccount = (id: string) => (opts.includeDisconnected ? repo.getAccountByIdIncludingDisconnected(id) : repo.getAccountById(id));
   const nowSeconds = () => Math.floor(Date.now() / 1000);
   const isDueForRefresh = (acc: Account) => acc.tokenExpiry < nowSeconds() + 300;
 
@@ -553,7 +561,7 @@ async function ensureValidTokenWithLock(
         setTimeout(resolve, TOKEN_REFRESH_POLL_INTERVAL_MS);
       });
 
-      const refreshed = await repo.getAccountById(account.id);
+      const refreshed = await reloadAccount(account.id);
       if (!refreshed) {
         throw new NeedsReauthError(account.email);
       }
@@ -582,13 +590,13 @@ async function ensureValidTokenWithLock(
       { accountId: account.id, waitMs: TOKEN_REFRESH_MAX_WAIT_MS },
       'Token refresh lock wait deadline exceeded; attempting own locked refresh',
     );
-    return ensureValidTokenWithLock(account, repo, db, redis);
+    return ensureValidTokenWithLock(account, repo, db, redis, opts);
   }
 
   try {
     // Re-read inside the lock in case another worker already refreshed between
     // our initial check and lock acquisition.
-    const current = await repo.getAccountById(account.id);
+    const current = await reloadAccount(account.id);
     if (!current) {
       throw new NeedsReauthError(account.email);
     }

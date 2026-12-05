@@ -9,6 +9,7 @@ const queueMocks = {
   scheduleUserSync: vi.fn().mockResolvedValue(undefined),
   scheduleUserWindowRefresh: vi.fn().mockResolvedValue(undefined),
   enqueueWindowRefreshOnce: vi.fn().mockResolvedValue(undefined),
+  enqueueCleanupAccount: vi.fn().mockResolvedValue(undefined),
   syncPollIntervalMs: 15 * 60 * 1000,
 };
 
@@ -24,6 +25,9 @@ vi.mock('../queue.js', () => ({
   },
   get enqueueWindowRefreshOnce() {
     return queueMocks.enqueueWindowRefreshOnce;
+  },
+  get enqueueCleanupAccount() {
+    return queueMocks.enqueueCleanupAccount;
   },
   windowRefreshStaggerMs: (userId: string, now?: Date) => {
     void now;
@@ -214,5 +218,48 @@ describe('rebuildUserSchedulers', () => {
 
     // Catch-up failure is non-fatal — user is still counted as rebuilt
     expect(result).toBe(1);
+  });
+});
+
+describe('resumePendingUserDeletions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queueMocks.enqueueCleanupAccount.mockResolvedValue(undefined);
+  });
+
+  it('re-enqueues cleanup for every account of users still being deleted, and finalizes users with none left', async () => {
+    const { createTestSetup } = await import('./helpers.js');
+    const { repo, store } = createTestSetup();
+    store.userStatuses.set('u-deleting', 'deleting');
+    store.userStatuses.set('u-empty', 'deleting');
+    store.userStatuses.set('u-active', 'active');
+    store.accounts.set('acc-1', { id: 'acc-1', userId: 'u-deleting', deletedAt: null } as never);
+    store.accounts.set('acc-2', { id: 'acc-2', userId: 'u-deleting', deletedAt: '2026-01-01T00:00:00.000Z' } as never);
+    store.accounts.set('acc-3', { id: 'acc-3', userId: 'u-active', deletedAt: null } as never);
+
+    const { resumePendingUserDeletions } = await import('../bootstrap.js');
+    const queue = {} as never;
+    const count = await resumePendingUserDeletions(repo, queue);
+
+    expect(count).toBe(2);
+    expect(queueMocks.enqueueCleanupAccount).toHaveBeenCalledTimes(2);
+    expect(queueMocks.enqueueCleanupAccount).toHaveBeenCalledWith(queue, 'acc-1', 'u-deleting');
+    expect(queueMocks.enqueueCleanupAccount).toHaveBeenCalledWith(queue, 'acc-2', 'u-deleting');
+    expect(store.userStatuses.has('u-empty')).toBe(false);
+    expect(store.userStatuses.get('u-active')).toBe('active');
+  });
+
+  it('keeps going when one user fails', async () => {
+    const { createTestSetup } = await import('./helpers.js');
+    const { repo, store } = createTestSetup();
+    store.userStatuses.set('u-1', 'deleting');
+    store.userStatuses.set('u-2', 'deleting');
+    store.accounts.set('acc-1', { id: 'acc-1', userId: 'u-1', deletedAt: null } as never);
+    store.accounts.set('acc-2', { id: 'acc-2', userId: 'u-2', deletedAt: null } as never);
+    queueMocks.enqueueCleanupAccount.mockRejectedValueOnce(new Error('redis down'));
+
+    const { resumePendingUserDeletions } = await import('../bootstrap.js');
+    await expect(resumePendingUserDeletions(repo, {} as never)).resolves.toBe(2);
+    expect(queueMocks.enqueueCleanupAccount).toHaveBeenCalledTimes(2);
   });
 });

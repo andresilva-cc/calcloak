@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Standalone mock functions for repository methods
 const mockGetAccountById = vi.fn().mockResolvedValue(null);
+// Same rows as getAccountById unless a test simulates a disconnected (soft-deleted) account.
+const mockGetAccountByIdIncludingDisconnected = vi.fn((id: string): Promise<unknown> => mockGetAccountById(id) as Promise<unknown>);
 const mockGetSyncMappingById = vi.fn();
 const mockGetCalendarById = vi.fn();
 const mockGetEventLinksByMappingId = vi.fn().mockResolvedValue([]);
@@ -35,6 +37,7 @@ const mockDb = {
 vi.mock('../../db/repository.js', () => ({
   createRepository: vi.fn(() => ({
     getAccountById: mockGetAccountById,
+    getAccountByIdIncludingDisconnected: mockGetAccountByIdIncludingDisconnected,
     getSyncMappingById: mockGetSyncMappingById,
     getCalendarById: mockGetCalendarById,
     getEventLinksByMappingId: mockGetEventLinksByMappingId,
@@ -1556,5 +1559,78 @@ describe('runRepointForMapping — cycle lock serialization', () => {
 
     // Lock must still have been released
     expect(mockRedisEval).toHaveBeenCalledOnce();
+  });
+});
+
+describe('cleanup of a disconnected account (deleted_at set by POST /cleanup)', () => {
+  const disconnected = {
+    id: 'account-1',
+    userId: 'user-1',
+    provider: 'google',
+    email: 'work@example.com',
+    status: 'active',
+    deletedAt: '2026-06-01T00:00:00.000Z',
+  };
+  const links = [{ id: 'link-1', direction: 'forward', destinationEventId: 'ev-1', syncMappingId: 'mapping-1' }];
+  const mockDeleteBusyBlock = vi.fn();
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    // Live lookup hides the disconnected account; only the cleanup lookup sees it.
+    mockGetAccountById.mockResolvedValue(undefined);
+    mockGetAccountByIdIncludingDisconnected.mockImplementation((id: string) => Promise.resolve(id === 'account-1' ? disconnected : undefined));
+    mockGetSyncMappingById.mockResolvedValue(mockMapping);
+    mockGetSyncMappingsByAccountId.mockResolvedValue([mockMapping]);
+    mockGetCalendarById.mockImplementation((id: string) => {
+      if (id === 'dst-cal-1') return Promise.resolve(mockDstCal);
+      if (id === 'src-cal-1') return Promise.resolve(mockSrcCal);
+      return Promise.resolve(undefined);
+    });
+    mockGetEventLinksByMappingId.mockResolvedValue(links);
+    mockGetCalendarsByAccountId.mockResolvedValue([]);
+    mockDeleteBusyBlock.mockResolvedValue(undefined);
+
+    const { ensureValidToken } = await import('../../auth/tokenManager.js');
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: {} as never } as never);
+    const googleProviderModule = await import('../../providers/google.js');
+    vi.spyOn(googleProviderModule, 'GoogleCalendarProvider').mockImplementation(() => ({
+      deleteBusyBlock: mockDeleteBusyBlock,
+      unsubscribeWebhook: vi.fn().mockResolvedValue(undefined),
+    } as never));
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+    mockGetAccountByIdIncludingDisconnected.mockImplementation((id: string): Promise<unknown> => mockGetAccountById(id) as Promise<unknown>);
+  });
+
+  it('deletes the blocks in the account\'s own calendars using its tokens, then hard-deletes the account', async () => {
+    const callOrder: string[] = [];
+    mockDeleteBusyBlock.mockImplementation(() => {
+      callOrder.push('deleteBusyBlock');
+      return Promise.resolve(undefined);
+    });
+    mockHardDeleteAccount.mockImplementation(() => {
+      callOrder.push('hardDeleteAccount');
+      return Promise.resolve(undefined);
+    });
+
+    const { ensureValidToken } = await import('../../auth/tokenManager.js');
+    const { runCleanupForAccount } = await import('../cleanup.js');
+    await runCleanupForAccount('account-1', 'user-1', {} as never, null);
+
+    expect(mockDeleteBusyBlock).toHaveBeenCalledWith({ calendarId: 'dst-ext-1', eventId: 'ev-1' });
+    expect(vi.mocked(ensureValidToken)).toHaveBeenCalledWith(disconnected, expect.anything(), expect.anything(), null, { includeDisconnected: true });
+    expect(callOrder).toEqual(['deleteBusyBlock', 'hardDeleteAccount']);
+  });
+
+  it('reset never uses a disconnected account (live filtering kept outside delete paths)', async () => {
+    const { ensureValidToken } = await import('../../auth/tokenManager.js');
+    const { runResetForMapping } = await import('../cleanup.js');
+    await runResetForMapping('mapping-1', mockDb as never, 'user-1', null);
+
+    expect(mockGetAccountByIdIncludingDisconnected).not.toHaveBeenCalled();
+    expect(vi.mocked(ensureValidToken)).not.toHaveBeenCalled();
+    expect(mockDeleteBusyBlock).not.toHaveBeenCalled();
   });
 });

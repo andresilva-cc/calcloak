@@ -1542,3 +1542,71 @@ describe('countPollDetectedChangesForSubscribedSource', () => {
     expect(count).toBe(3);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Real repository SQL against a recording fake DB (no Postgres needed)
+// ---------------------------------------------------------------------------
+
+describe('pruneExpiredSessions (real repository)', () => {
+  it('deletes only sessions whose expires_at is before now', async () => {
+    const { PgDialect } = await import('drizzle-orm/pg-core');
+    const { sessions } = await import('./schema.js');
+    const where = vi.fn().mockReturnValue({ execute: vi.fn().mockResolvedValue(undefined) });
+    const del = vi.fn().mockReturnValue({ where });
+    const repo = createRepository({ delete: del } as never);
+
+    await repo.pruneExpiredSessions(new Date('2026-05-01T00:00:00.000Z'));
+
+    expect(del).toHaveBeenCalledWith(sessions);
+    const query = new PgDialect().sqlToQuery(where.mock.calls[0]![0] as never);
+    expect(query.sql).toBe('"sessions"."expires_at" < $1');
+    expect(query.params).toEqual(['2026-05-01T00:00:00.000Z']);
+  });
+});
+
+describe('finalizeUserDeletion (real repository)', () => {
+  async function setup(opts: { status: string | undefined; remainingAccounts: number }) {
+    const { sessions, users } = await import('./schema.js');
+    const deleted: unknown[] = [];
+    const tx = {
+      select: vi.fn(() => ({
+        from: vi.fn(() => ({
+          where: vi.fn(() => ({
+            for: vi.fn().mockResolvedValue(opts.status === undefined ? [] : [{ status: opts.status }]),
+            limit: vi.fn().mockResolvedValue(Array.from({ length: opts.remainingAccounts }, (_, i) => ({ id: `acc-${i}` }))),
+          })),
+        })),
+      })),
+      delete: vi.fn((table: unknown) => {
+        deleted.push(table);
+        return { where: vi.fn().mockResolvedValue(undefined) };
+      }),
+    };
+    const db = { transaction: vi.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx)) };
+    return { repo: createRepository(db as never), deleted, sessions, users };
+  }
+
+  it('deletes sessions then the user when the user is deleting and no accounts remain', async () => {
+    const { repo, deleted, sessions, users } = await setup({ status: 'deleting', remainingAccounts: 0 });
+    await expect(repo.finalizeUserDeletion('user-1')).resolves.toBe(true);
+    expect(deleted).toEqual([sessions, users]);
+  });
+
+  it('does nothing while accounts are still being cleaned up', async () => {
+    const { repo, deleted } = await setup({ status: 'deleting', remainingAccounts: 1 });
+    await expect(repo.finalizeUserDeletion('user-1')).resolves.toBe(false);
+    expect(deleted).toEqual([]);
+  });
+
+  it('never deletes a user that is not marked deleting (e.g. a plain account disconnect)', async () => {
+    const { repo, deleted } = await setup({ status: 'active', remainingAccounts: 0 });
+    await expect(repo.finalizeUserDeletion('user-1')).resolves.toBe(false);
+    expect(deleted).toEqual([]);
+  });
+
+  it('is a no-op when the user row is already gone (retry-safe)', async () => {
+    const { repo, deleted } = await setup({ status: undefined, remainingAccounts: 0 });
+    await expect(repo.finalizeUserDeletion('user-1')).resolves.toBe(false);
+    expect(deleted).toEqual([]);
+  });
+});

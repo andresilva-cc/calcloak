@@ -1082,7 +1082,7 @@ accountsRouter.post('/:accountId/cleanup', authMiddleware, requireActive, async 
 
   // Verify account exists, belongs to this user, and has not been soft-deleted
   const rows = await db
-    .select({ id: accounts.id, userId: accounts.userId })
+    .select({ id: accounts.id, userId: accounts.userId, provider: accounts.provider })
     .from(accounts)
     .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)));
 
@@ -1112,6 +1112,7 @@ accountsRouter.post('/:accountId/cleanup', authMiddleware, requireActive, async 
   const queue = getCleanupAccountQueue(redisUrl);
   await enqueueCleanupAccount(queue, accountId, userId);
 
+  void auditEvent(c, { userId, eventType: AuditEventType.OAUTH_DISCONNECTED, externalSystem: account.provider, metadata: { accountId } }, db);
   return c.json({ message: 'Cleanup started. Busy blocks will be removed shortly.' }, 202);
 });
 

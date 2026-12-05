@@ -3,10 +3,11 @@
 import type { createRepository } from '../db/repository.js';
 import { isPollOnlySource } from '@calcloak/shared/calendarHelpers';
 import logger from '../lib/logger.js';
-import type { SubscribedSyncQueue, SyncQueue, WindowRefreshQueue } from './queue.js';
+import type { CleanupAccountQueue, SubscribedSyncQueue, SyncQueue, WindowRefreshQueue } from './queue.js';
 import {
   SUBSCRIBED_POLL_INTERVAL_MS,
   SYNC_POLL_INTERVAL_MS,
+  enqueueCleanupAccount,
   enqueueWindowRefreshOnce,
   scheduleUserSubscribedSync,
   scheduleUserSync,
@@ -73,4 +74,25 @@ export async function rebuildUserSchedulers(
     }
   }
   return rebuilt;
+}
+
+/** Re-queues unfinished user deletions on boot so a Redis wipe can't strand one. */
+export async function resumePendingUserDeletions(repo: Repo, cleanupAccountQueue: CleanupAccountQueue): Promise<number> {
+  const userIds = await repo.getUserIdsByStatus('deleting');
+  for (const userId of userIds) {
+    try {
+      const accountIds = await repo.getAllAccountIdsByUserId(userId);
+      if (accountIds.length === 0) {
+        await repo.finalizeUserDeletion(userId);
+        continue;
+      }
+      for (const accountId of accountIds) {
+        await enqueueCleanupAccount(cleanupAccountQueue, accountId, userId);
+      }
+    }
+    catch (err) {
+      logger.error({ err, userId }, 'resumePendingUserDeletions: failed to resume deletion for user (skipping)');
+    }
+  }
+  return userIds.length;
 }

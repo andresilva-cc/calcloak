@@ -967,7 +967,7 @@ describe('GET /v1/accounts/connect/google/callback', () => {
     const calls = mockEnqueueWebhookSubscribe.mock.calls as unknown as [unknown, string, boolean][];
     expect(calls.map(([, id]) => id)).toContain('src-cal-id-1');
     expect(calls.map(([, id]) => id)).toContain('src-cal-id-2');
-    // force=false — rely on BullMQ jobId dedup; webhook-renewal handles staleness
+    // force=false — deduplicated only while in flight; webhook-renewal handles staleness
     expect(calls.every(([, , force]) => force === false)).toBe(true);
   });
 
@@ -1503,7 +1503,7 @@ describe('GET /v1/accounts/connect/microsoft/callback', () => {
     expect(mockEnqueueWebhookSubscribe).toHaveBeenCalledTimes(1);
     const calls = mockEnqueueWebhookSubscribe.mock.calls as unknown as [unknown, string, boolean][];
     expect(calls[0]?.[1]).toBe('ms-src-cal-1');
-    // force=false — rely on BullMQ jobId dedup; webhook-renewal handles staleness
+    // force=false — deduplicated only while in flight; webhook-renewal handles staleness
     expect(calls[0]?.[2]).toBe(false);
   });
 

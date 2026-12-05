@@ -22,15 +22,18 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 const REPOINT_CYCLE_LOCK_MS = 300_000;
 const SYNC_CYCLE_LOCK_LUA = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end`;
 
-async function buildProvider(accountId: string, repo: ReturnType<typeof createRepository>, db: Db, redis: Redis | null): Promise<CalendarProvider | null> {
-  const account = await repo.getAccountById(accountId);
+// includeDisconnected: delete paths may use a disconnected account's tokens; reset/repoint may not.
+async function buildProvider(accountId: string, repo: ReturnType<typeof createRepository>, db: Db, redis: Redis | null, includeDisconnected = false): Promise<CalendarProvider | null> {
+  const account = includeDisconnected
+    ? await repo.getAccountByIdIncludingDisconnected(accountId)
+    : await repo.getAccountById(accountId);
   if (!account) {
     logger.error({ accountId }, 'Account not found; cannot build provider for cleanup');
     return null;
   }
 
   try {
-    const validToken = await ensureValidToken(account, repo, db, redis);
+    const validToken = await ensureValidToken(account, repo, db, redis, { includeDisconnected });
     if (validToken.provider === 'google') {
       return new GoogleCalendarProvider(
         validToken.client,
@@ -65,6 +68,7 @@ export async function removeBusyBlocksForMapping(
   syncMappingId: string,
   db: Db,
   redis: Redis | null,
+  includeDisconnected = false,
 ): Promise<{ deletedCount: number; failedCount: number }> {
   const repo = createRepository(db);
 
@@ -82,8 +86,8 @@ export async function removeBusyBlocksForMapping(
 
   const srcCal = await repo.getCalendarById(mapping.sourceCalendarId);
 
-  const dstProvider = await buildProvider(dstCal.accountId, repo, db, redis);
-  const srcProvider = srcCal ? await buildProvider(srcCal.accountId, repo, db, redis) : null;
+  const dstProvider = await buildProvider(dstCal.accountId, repo, db, redis, includeDisconnected);
+  const srcProvider = srcCal ? await buildProvider(srcCal.accountId, repo, db, redis, includeDisconnected) : null;
 
   const links = await repo.getEventLinksByMappingId(syncMappingId);
 
@@ -167,7 +171,7 @@ export async function runCleanupForMapping(
     return { failedCount: 0 };
   }
 
-  const { deletedCount, failedCount } = await removeBusyBlocksForMapping(syncMappingId, db, redis);
+  const { deletedCount, failedCount } = await removeBusyBlocksForMapping(syncMappingId, db, redis, true);
 
   // Delete all EVENT_LINK rows for this mapping from the database
   await repo.deleteEventLinksForMapping(syncMappingId);
@@ -509,7 +513,7 @@ export async function runCleanupForAccount(accountId: string, userId: string, db
 
   // Cancel provider-side webhook subscriptions before hard-deleting the account.
   // Best-effort: a single failure must not block deletion.
-  const provider = await buildProvider(accountId, repo, db, redis);
+  const provider = await buildProvider(accountId, repo, db, redis, true);
   if (provider !== null) {
     const calendars = await repo.getCalendarsByAccountId(accountId);
     const calendarIds = calendars.map(c => c.id);
@@ -539,4 +543,14 @@ export async function runCleanupForAccount(accountId: string, userId: string, db
   // Hard-delete the ACCOUNT row (and any remaining cascading rows) after cleanup
   await repo.hardDeleteAccount(accountId);
   logger.debug({ accountId }, 'Account hard-deleted after cleanup');
+}
+
+/** Finishes DELETE /v1/users/me after the user's last cleanup-account job; no-op otherwise. */
+export async function finalizeUserDeletionIfComplete(userId: string, db: Db): Promise<boolean> {
+  const repo = createRepository(db);
+  const deleted = await repo.finalizeUserDeletion(userId);
+  if (deleted) {
+    logger.info({ userId }, 'User deletion complete: all accounts cleaned up and user row removed');
+  }
+  return deleted;
 }

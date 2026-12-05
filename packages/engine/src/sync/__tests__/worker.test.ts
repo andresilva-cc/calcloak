@@ -37,6 +37,7 @@ vi.mock('../webhooks.js', () => ({
 vi.mock('../cleanup.js', () => ({
   runCleanupForMapping: vi.fn().mockResolvedValue({ failedCount: 0 }),
   runCleanupForAccount: vi.fn().mockResolvedValue(undefined),
+  finalizeUserDeletionIfComplete: vi.fn().mockResolvedValue(false),
 }));
 
 vi.mock('../calendarRefresh.js', () => ({
@@ -88,8 +89,11 @@ const mockPruneSyncHistory = vi.fn().mockResolvedValue(undefined);
 const mockPruneSyncHistoryOlderThan = vi.fn().mockResolvedValue(undefined);
 const mockPruneNotifications = vi.fn().mockResolvedValue(undefined);
 const mockPruneAuditEvents = vi.fn().mockResolvedValue(undefined);
+const mockPruneExpiredSessions = vi.fn().mockResolvedValue(undefined);
 const mockCountAccountsNeedingReauth = vi.fn().mockResolvedValue(0);
 const mockGetAccountsNeedingReauth = vi.fn().mockResolvedValue([]);
+const mockGetUserStatus = vi.fn().mockResolvedValue('active');
+const mockHardDeleteAccount = vi.fn().mockResolvedValue(undefined);
 
 vi.mock('../../db/repository.js', () => ({
   createRepository: vi.fn(() => ({
@@ -98,8 +102,11 @@ vi.mock('../../db/repository.js', () => ({
     pruneSyncHistoryOlderThan: mockPruneSyncHistoryOlderThan,
     pruneNotifications: mockPruneNotifications,
     pruneAuditEvents: mockPruneAuditEvents,
+    pruneExpiredSessions: mockPruneExpiredSessions,
     countAccountsNeedingReauth: mockCountAccountsNeedingReauth,
     getAccountsNeedingReauth: mockGetAccountsNeedingReauth,
+    getUserStatus: mockGetUserStatus,
+    hardDeleteAccount: mockHardDeleteAccount,
   })),
 }));
 
@@ -859,7 +866,63 @@ describe('cleanup-account worker job processor', () => {
     const processor = calls[0]?.[1];
     if (!processor) throw new Error('Worker constructor was not called');
 
-    await expect(processor({ data: { accountId: 'account-1', userId: 'user-123' } })).rejects.toThrow('account cleanup failed');
+    await expect(processor({ data: { accountId: 'account-1', userId: 'user-123' }, attemptsMade: 0, opts: { attempts: 3 } } as never)).rejects.toThrow('account cleanup failed');
+  });
+
+  type AccountJob = { data: { accountId: string; userId: string }; id?: string; attemptsMade: number; opts: { attempts?: number } };
+  function getAccountProcessor(): (job: AccountJob) => Promise<void> {
+    const calls = MockWorker.mock.calls as unknown as [string, (job: AccountJob) => Promise<void>, unknown][];
+    const processor = calls[0]?.[1];
+    if (!processor) throw new Error('Worker constructor was not called');
+    return processor;
+  }
+
+  it('tries to finalize a pending user deletion after every successful account cleanup', async () => {
+    const { finalizeUserDeletionIfComplete } = await import('../cleanup.js');
+    const { createCleanupAccountWorker } = await import('../worker.js');
+    createCleanupAccountWorker('redis://localhost:6379');
+
+    await getAccountProcessor()({ data: { accountId: 'account-1', userId: 'user-123' }, attemptsMade: 0, opts: { attempts: 3 } });
+
+    expect(vi.mocked(finalizeUserDeletionIfComplete)).toHaveBeenCalledWith('user-123', expect.anything());
+  });
+
+  it('re-throws on the final attempt when the user is NOT being deleted (plain disconnect)', async () => {
+    const { runCleanupForAccount, finalizeUserDeletionIfComplete } = await import('../cleanup.js');
+    vi.mocked(runCleanupForAccount).mockRejectedValueOnce(new Error('boom'));
+    mockGetUserStatus.mockResolvedValueOnce('active');
+    const { createCleanupAccountWorker } = await import('../worker.js');
+    createCleanupAccountWorker('redis://localhost:6379');
+
+    await expect(getAccountProcessor()({ data: { accountId: 'account-1', userId: 'user-123' }, attemptsMade: 2, opts: { attempts: 3 } })).rejects.toThrow('boom');
+
+    expect(mockHardDeleteAccount).not.toHaveBeenCalled();
+    expect(vi.mocked(finalizeUserDeletionIfComplete)).not.toHaveBeenCalled();
+  });
+
+  it('re-throws on a non-final attempt even during user deletion so BullMQ retries', async () => {
+    const { runCleanupForAccount } = await import('../cleanup.js');
+    vi.mocked(runCleanupForAccount).mockRejectedValueOnce(new Error('transient'));
+    mockGetUserStatus.mockResolvedValueOnce('deleting');
+    const { createCleanupAccountWorker } = await import('../worker.js');
+    createCleanupAccountWorker('redis://localhost:6379');
+
+    await expect(getAccountProcessor()({ data: { accountId: 'account-1', userId: 'user-123' }, attemptsMade: 0, opts: { attempts: 3 } })).rejects.toThrow('transient');
+
+    expect(mockHardDeleteAccount).not.toHaveBeenCalled();
+  });
+
+  it('on the final attempt during user deletion, deletes the account data anyway and finalizes (never hangs)', async () => {
+    const { runCleanupForAccount, finalizeUserDeletionIfComplete } = await import('../cleanup.js');
+    vi.mocked(runCleanupForAccount).mockRejectedValueOnce(new Error('provider keeps failing'));
+    mockGetUserStatus.mockResolvedValueOnce('deleting');
+    const { createCleanupAccountWorker } = await import('../worker.js');
+    createCleanupAccountWorker('redis://localhost:6379');
+
+    await expect(getAccountProcessor()({ data: { accountId: 'account-1', userId: 'user-123' }, attemptsMade: 2, opts: { attempts: 3 } })).resolves.toBeUndefined();
+
+    expect(mockHardDeleteAccount).toHaveBeenCalledWith('account-1');
+    expect(vi.mocked(finalizeUserDeletionIfComplete)).toHaveBeenCalledWith('user-123', expect.anything());
   });
 
   it('captures the error in Sentry with user context on the failed event', async () => {
@@ -1406,5 +1469,55 @@ describe('worker \'error\' listeners record transient network errors', () => {
     mockRecordTransientNetworkError.mockClear();
     errorHandler(new TypeError('Cannot read properties of undefined'));
     expect(mockRecordTransientNetworkError).not.toHaveBeenCalled();
+  });
+});
+
+describe('createCleanupSessionsWorker', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('listens on the cleanup-sessions queue and registers error/failed handlers', async () => {
+    const { createCleanupSessionsWorker } = await import('../worker.js');
+    createCleanupSessionsWorker('redis://localhost:6379');
+
+    const calls = MockWorker.mock.calls as unknown as [string, unknown, { connection: unknown; concurrency?: number }][];
+    expect(calls[0]?.[0]).toBe('cleanup-sessions');
+    expect(calls[0]?.[2].connection).toBeDefined();
+    expect(calls[0]?.[2].concurrency).toBe(1);
+    const eventNames = (mockWorkerOn.mock.calls as unknown as [string, unknown][]).map(c => c[0]);
+    expect(eventNames).toEqual(expect.arrayContaining(['error', 'failed']));
+  });
+
+  it('prunes sessions that expired before now', async () => {
+    const { createCleanupSessionsWorker } = await import('../worker.js');
+    createCleanupSessionsWorker('redis://localhost:6379');
+
+    const processor = (MockWorker.mock.calls as unknown as [string, (job: { id?: string }) => Promise<void>, unknown][])[0]?.[1];
+    if (!processor) throw new Error('Worker constructor was not called');
+
+    const before = Date.now();
+    await processor({ id: 'job-sessions-1' });
+
+    expect(mockPruneExpiredSessions).toHaveBeenCalledOnce();
+    const [now] = (mockPruneExpiredSessions.mock.calls as unknown as [Date][])[0] ?? [];
+    expect(now).toBeInstanceOf(Date);
+    expect(now!.getTime()).toBeGreaterThanOrEqual(before);
+    expect(now!.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('rethrows so BullMQ records the failure', async () => {
+    mockPruneExpiredSessions.mockRejectedValueOnce(new Error('db down'));
+    const { createCleanupSessionsWorker } = await import('../worker.js');
+    createCleanupSessionsWorker('redis://localhost:6379');
+
+    const processor = (MockWorker.mock.calls as unknown as [string, (job: { id?: string }) => Promise<void>, unknown][])[0]?.[1];
+    if (!processor) throw new Error('Worker constructor was not called');
+
+    await expect(processor({ id: 'job-sessions-2' })).rejects.toThrow('db down');
   });
 });

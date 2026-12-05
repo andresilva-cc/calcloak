@@ -7,7 +7,7 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { NOTIFICATION_DESCRIPTION_MAX_LEN } from '@calcloak/shared/types';
 import type { SyncMappingWithCalendars } from '../sync/types.js';
 import type { Account, Calendar, EventLink, Notification, SyncHistory, SyncMapping, WebhookSubscription, WorkerHeartbeat } from './schema.js';
-import { accounts, auditEvents, calendars, eventLinks, notifications, syncHistory, syncMappings, users, webhookSubscriptions, workerHeartbeats } from './schema.js';
+import { accounts, auditEvents, calendars, eventLinks, notifications, sessions, syncHistory, syncMappings, users, webhookSubscriptions, workerHeartbeats } from './schema.js';
 import type * as schema from './schema.js';
 
 type Db = PostgresJsDatabase<typeof schema>;
@@ -109,6 +109,16 @@ export function createRepository(db: Db | Tx) {
         .select()
         .from(accounts)
         .where(and(eq(accounts.id, id), whereAccountLive()))
+        .execute();
+      return rows[0];
+    },
+
+    // Disconnect cleanup only: everything else must use getAccountById, which hides disconnected accounts.
+    async getAccountByIdIncludingDisconnected(id: string): Promise<Account | undefined> {
+      const rows = await db
+        .select()
+        .from(accounts)
+        .where(eq(accounts.id, id))
         .execute();
       return rows[0];
     },
@@ -1270,6 +1280,66 @@ export function createRepository(db: Db | Tx) {
       await db
         .delete(notifications)
         .where(lt(notifications.createdAt, before))
+        .execute();
+    },
+
+    async getUserIdsByStatus(status: string): Promise<string[]> {
+      const rows = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.status, status))
+        .execute();
+      return rows.map(r => r.id);
+    },
+
+    /** All of a user's account IDs, soft-deleted ones included. */
+    async getAllAccountIdsByUserId(userId: string): Promise<string[]> {
+      const rows = await db
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(eq(accounts.userId, userId))
+        .execute();
+      return rows.map(r => r.id);
+    },
+
+    async getUserStatus(userId: string): Promise<string | undefined> {
+      const rows = await db
+        .select({ status: users.status })
+        .from(users)
+        .where(eq(users.id, userId))
+        .execute();
+      return rows[0]?.status;
+    },
+
+    /** Deletes a 'deleting' user (and sessions) once no accounts remain; true if deleted. */
+    async finalizeUserDeletion(userId: string): Promise<boolean> {
+      return db.transaction(async (tx) => {
+        const locked = await tx
+          .select({ status: users.status })
+          .from(users)
+          .where(eq(users.id, userId))
+          .for('update');
+        if (locked[0]?.status !== 'deleting') {
+          return false;
+        }
+        const remaining = await tx
+          .select({ id: accounts.id })
+          .from(accounts)
+          .where(eq(accounts.userId, userId))
+          .limit(1);
+        if (remaining.length > 0) {
+          return false;
+        }
+        await tx.delete(sessions).where(eq(sessions.userId, userId));
+        await tx.delete(users).where(eq(users.id, userId));
+        return true;
+      });
+    },
+
+    async pruneExpiredSessions(now: Date = new Date()): Promise<void> {
+      await db
+        .delete(sessions)
+        .where(lt(sessions.expiresAt, now.toISOString()))
         .execute();
     },
 

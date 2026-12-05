@@ -33,6 +33,18 @@ vi.mock('../middleware/requireActive.js', () => ({
   requireActive: vi.fn().mockImplementation(async (_c: unknown, next: () => Promise<void>) => next()),
 }));
 
+const mockEnqueueCleanupAccount = vi.fn().mockResolvedValue(undefined);
+vi.mock('@calcloak/engine/sync/queue', () => ({
+  getCleanupAccountQueue: vi.fn().mockReturnValue({}),
+  enqueueCleanupAccount: (...args: unknown[]): Promise<void> => mockEnqueueCleanupAccount(...args) as Promise<void>,
+}));
+const mockFinalizeUserDeletion = vi.fn().mockResolvedValue(true);
+vi.mock('@calcloak/engine/db/repository', () => ({
+  createRepository: vi.fn().mockReturnValue({
+    finalizeUserDeletion: (...args: unknown[]): Promise<boolean> => mockFinalizeUserDeletion(...args) as Promise<boolean>,
+  }),
+}));
+
 const VALID_JWT_SECRET = 'a'.repeat(32);
 // Any string — verifyAccessToken is mocked to always succeed
 const FAKE_TOKEN = 'Bearer fake-valid-token';
@@ -398,33 +410,120 @@ describe('PATCH /v1/users/me', () => {
   });
 });
 
+// Fake DB for the deletion flow: records writes per table so tests can assert on them.
+async function makeDeletionDb(opts: { status: string | null; accountIds: string[] }) {
+  const schema = await import('@calcloak/shared/schema');
+  const tableName = (t: unknown): string =>
+    t === schema.users ? 'users' : t === schema.accounts ? 'accounts' : t === schema.sessions ? 'sessions' : t === schema.syncMappings ? 'sync_mappings' : t === schema.calendars ? 'calendars' : 'other';
+  const updates: { table: string; set: Record<string, unknown> }[] = [];
+  const deletes: string[] = [];
+  let status = opts.status;
+
+  const db = {
+    select: vi.fn(() => ({
+      from: vi.fn((table: unknown) => ({
+        where: vi.fn(() => Promise.resolve(
+          tableName(table) === 'users'
+            ? (status === null ? [] : [{ status }])
+            : opts.accountIds.map(id => ({ id })),
+        )),
+        innerJoin: vi.fn(() => ({ where: vi.fn(() => ({})) })),
+      })),
+    })),
+    insert: vi.fn(() => ({ values: vi.fn().mockResolvedValue(undefined) })),
+    transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn({
+      update: vi.fn((table: unknown) => ({
+        set: vi.fn((set: Record<string, unknown>) => {
+          updates.push({ table: tableName(table), set });
+          const transitioned = tableName(table) === 'users' && status === 'active';
+          if (transitioned) {
+            status = 'deleting';
+          }
+          const result = { returning: vi.fn().mockResolvedValue(transitioned ? [{ id: 'user-123' }] : []) };
+          return { where: vi.fn(() => ({ ...result, then: (resolve: (v: unknown) => void) => resolve(undefined) })) };
+        }),
+      })),
+      delete: vi.fn((table: unknown) => {
+        deletes.push(tableName(table));
+        return { where: vi.fn().mockResolvedValue(undefined) };
+      }),
+    })),
+    delete: vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) })),
+  };
+  return { db, updates, deletes };
+}
+
 describe('DELETE /v1/users/me', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.stubEnv('JWT_SECRET', VALID_JWT_SECRET);
+    mockEnqueueCleanupAccount.mockClear();
+    mockFinalizeUserDeletion.mockClear();
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it('deletes all user data in correct cascade order and returns 204', async () => {
-    // The mock db's select().from().where() chain is called multiple times:
-    // once for the session lookup in authMiddleware, plus once per subquery in the cascade delete.
-    // We track calls to select to verify subqueries are built for the cascade steps.
-    const mockDb = makeMockDb();
-    const app = await makeApp(mockDb);
+  async function deleteMe(db: unknown): Promise<Response> {
+    const app = await makeApp(db as ReturnType<typeof makeMockDb>);
+    return app.request('/v1/users/me', { method: 'DELETE', headers: { Authorization: FAKE_TOKEN } });
+  }
 
-    const res = await app.request('/v1/users/me', {
-      method: 'DELETE',
-      headers: { Authorization: FAKE_TOKEN },
-    });
+  it('marks the user deleting, pauses sync, signs out, and enqueues the account cleanup for every account', async () => {
+    const { db, updates, deletes } = await makeDeletionDb({ status: 'active', accountIds: ['acc-1', 'acc-2'] });
+
+    const res = await deleteMe(db);
+
+    expect(res.status).toBe(202);
+    expect(updates).toContainEqual({ table: 'users', set: expect.objectContaining({ status: 'deleting' }) as unknown });
+    expect(updates).toContainEqual({ table: 'sync_mappings', set: expect.objectContaining({ pausedReason: 'user' }) as unknown });
+    expect(deletes).toEqual(['sessions']);
+    expect(mockEnqueueCleanupAccount).toHaveBeenCalledTimes(2);
+    expect(mockEnqueueCleanupAccount).toHaveBeenCalledWith(expect.anything(), 'acc-1', 'user-123');
+    expect(mockEnqueueCleanupAccount).toHaveBeenCalledWith(expect.anything(), 'acc-2', 'user-123');
+    // Accounts and the user row are removed by the engine after the blocks are gone, not here.
+    expect(db.delete).not.toHaveBeenCalled();
+    expect(mockFinalizeUserDeletion).not.toHaveBeenCalled();
+  });
+
+  it('deletes the user immediately when there are no connected accounts', async () => {
+    const { db } = await makeDeletionDb({ status: 'active', accountIds: [] });
+
+    const res = await deleteMe(db);
 
     expect(res.status).toBe(204);
-    // Should have called delete 6 times: event_links, sync_mappings, calendars, accounts, sessions, users
-    expect(mockDb.delete).toHaveBeenCalledTimes(6);
-    // Subqueries in inArray() cause select() to be called multiple times (one per nested subquery)
-    expect(mockDb.select).toHaveBeenCalled();
+    expect(mockFinalizeUserDeletion).toHaveBeenCalledWith('user-123');
+    expect(mockEnqueueCleanupAccount).not.toHaveBeenCalled();
+  });
+
+  it('is safe to retry while deletion is in progress: 202 again and cleanup re-enqueued', async () => {
+    const { db } = await makeDeletionDb({ status: 'deleting', accountIds: ['acc-1'] });
+
+    const res = await deleteMe(db);
+
+    expect(res.status).toBe(202);
+    expect(mockEnqueueCleanupAccount).toHaveBeenCalledWith(expect.anything(), 'acc-1', 'user-123');
+  });
+
+  it('returns 204 without writing anything when the user is already gone', async () => {
+    const { db, updates, deletes } = await makeDeletionDb({ status: null, accountIds: [] });
+
+    const res = await deleteMe(db);
+
+    expect(res.status).toBe(204);
+    expect(updates).toEqual([]);
+    expect(deletes).toEqual([]);
+    expect(mockEnqueueCleanupAccount).not.toHaveBeenCalled();
+  });
+
+  it('rejects users that are not active (e.g. pending invite) with 403', async () => {
+    const { db, updates } = await makeDeletionDb({ status: 'pending_invite', accountIds: [] });
+
+    const res = await deleteMe(db);
+
+    expect(res.status).toBe(403);
+    expect(updates).toEqual([]);
   });
 
   it('returns 401 when not authenticated', async () => {

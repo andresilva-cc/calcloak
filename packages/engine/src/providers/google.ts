@@ -64,6 +64,11 @@ function mapEvent(event: calendar_v3.Schema$Event, includeDriftFields = false): 
   return base;
 }
 
+// Only what mapEvent reads (no drift fields): titles, descriptions, attendees, locations are never requested.
+const SOURCE_EVENT_FIELDS = 'id,start(date,dateTime),end(date,dateTime),status,transparency,extendedProperties/private,recurrence,recurringEventId';
+export const SOURCE_EVENTS_LIST_FIELDS = `items(${SOURCE_EVENT_FIELDS}),nextPageToken,nextSyncToken`;
+export const SOURCE_INSTANCES_LIST_FIELDS = `items(${SOURCE_EVENT_FIELDS}),nextPageToken`;
+
 function isGaxiosError(err: unknown): err is GaxiosError {
   return err instanceof GaxiosError;
 }
@@ -155,6 +160,7 @@ export class GoogleCalendarProvider implements CalendarProvider {
         timeMax: params.syncToken ? undefined : params.timeMax,
         singleEvents: params.syncToken ? undefined : params.singleEvents,
         pageToken: params.pageToken ?? undefined,
+        fields: SOURCE_EVENTS_LIST_FIELDS,
       }), 3, 1000);
 
       const events = (res.data.items ?? []).map(e => mapEvent(e));
@@ -208,6 +214,7 @@ export class GoogleCalendarProvider implements CalendarProvider {
           timeMin: params.timeMin,
           timeMax: params.timeMax,
           pageToken,
+          fields: SOURCE_INSTANCES_LIST_FIELDS,
         }), 3, 1000);
 
         const events = (res.data.items ?? []).map(e => mapEvent(e));

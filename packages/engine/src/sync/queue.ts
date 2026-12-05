@@ -64,6 +64,7 @@ export type WindowRefreshQueue = Queue<{ userId: string }>;
 export type CleanupSyncHistoryQueue = Queue<Record<string, never>>;
 export type CleanupNotificationsQueue = Queue<Record<string, never>>;
 export type CleanupAuditEventsQueue = Queue<Record<string, never>>;
+export type CleanupSessionsQueue = Queue<Record<string, never>>;
 export type WebhookRenewalQueue = Queue<Record<string, never>>;
 export type WebhookSubscribeQueue = Queue<{ sourceCalendarId: string; force?: boolean }>;
 export type CleanupMappingQueue = Queue<{ syncMappingId: string; userId: string }>;
@@ -95,6 +96,7 @@ export const ALL_QUEUE_NAMES = [
   'cleanup-sync-history',
   'cleanup-notifications',
   'cleanup-audit-events',
+  'cleanup-sessions',
   'webhook-renew',
   'webhook-subscribe',
   'cleanup-mapping',
@@ -145,6 +147,7 @@ let _subscribedSyncQueue: SubscribedSyncQueue | null = null;
 let _cleanupSyncHistoryQueue: CleanupSyncHistoryQueue | null = null;
 let _cleanupNotificationsQueue: CleanupNotificationsQueue | null = null;
 let _cleanupAuditEventsQueue: CleanupAuditEventsQueue | null = null;
+let _cleanupSessionsQueue: CleanupSessionsQueue | null = null;
 let _webhookRenewalQueue: WebhookRenewalQueue | null = null;
 let _webhookSubscribeQueue: WebhookSubscribeQueue | null = null;
 let _cleanupMappingQueue: CleanupMappingQueue | null = null;
@@ -310,6 +313,26 @@ export function _resetCleanupAuditEventsQueue(): void {
   _cleanupAuditEventsQueue = null;
 }
 
+export function getCleanupSessionsQueue(redisUrl: string): CleanupSessionsQueue {
+  if (_cleanupSessionsQueue !== null) {
+    return _cleanupSessionsQueue;
+  }
+  _cleanupSessionsQueue = withErrorHandler(new Queue<Record<string, never>>('cleanup-sessions', { connection: getBullmqConnection(redisUrl), defaultJobOptions: CLEANUP_JOB_OPTIONS }), 'cleanup-sessions');
+  return _cleanupSessionsQueue;
+}
+
+export async function scheduleCleanupSessions(queue: CleanupSessionsQueue): Promise<void> {
+  await queue.upsertJobScheduler(
+    'cleanup-sessions',
+    { every: 24 * 60 * 60 * 1000 },
+    { data: {} },
+  );
+}
+
+export function _resetCleanupSessionsQueue(): void {
+  _cleanupSessionsQueue = null;
+}
+
 export function getWebhookRenewalQueue(redisUrl: string): WebhookRenewalQueue {
   if (_webhookRenewalQueue !== null) {
     return _webhookRenewalQueue;
@@ -339,8 +362,8 @@ export function getWebhookSubscribeQueue(redisUrl: string): WebhookSubscribeQueu
 }
 
 export async function enqueueWebhookSubscribe(queue: WebhookSubscribeQueue, sourceCalendarId: string, force = false): Promise<void> {
-  // When force=true, skip the BullMQ jobId dedup so the job always lands even if one is pending.
-  const jobOptions = force ? {} : { jobId: `webhook-subscribe-${sourceCalendarId}` };
+  // When force=true, skip dedup so the job always lands even if one is pending.
+  const jobOptions = force ? {} : dedupWhileInFlight(`webhook-subscribe-${sourceCalendarId}`);
   await queue.add('webhook-subscribe', { sourceCalendarId, force }, jobOptions);
 }
 

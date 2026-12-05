@@ -1,4 +1,3 @@
-import { SQL } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // We mock the drizzle DB to avoid needing a real PostgreSQL connection
@@ -234,24 +233,6 @@ describe('sessions', () => {
 
       const { deleteSession } = await import('../sessions.js');
       await expect(deleteSession(mockDb as never, 'nonexistent-session')).resolves.toBeUndefined();
-    });
-  });
-
-  describe('pruneExpiredSessions', () => {
-    it('calls delete on sessions where expires_at < now', async () => {
-      const whereMock = vi.fn().mockResolvedValue(undefined);
-      const mockDb = {
-        delete: vi.fn().mockReturnValue({
-          where: whereMock,
-        }),
-      };
-
-      const { pruneExpiredSessions } = await import('../sessions.js');
-      await pruneExpiredSessions(mockDb as never);
-
-      expect(mockDb.delete).toHaveBeenCalledOnce();
-      const whereArg = (whereMock.mock.calls as unknown as [SQL][])[0]?.[0];
-      expect(whereArg).toBeInstanceOf(SQL);
     });
   });
 });

@@ -412,6 +412,23 @@ describe('POST /v1/auth/verify — token path', () => {
     expect(cookie).toContain('HttpOnly');
   });
 
+  it('refuses a session (403, no refresh cookie) while the account is being deleted', async () => {
+    const mockDb = makeMockDb();
+    const returning = vi.fn().mockResolvedValue([{ id: EXISTING_USER_ROW.id, role: 'user', status: 'deleting' }]);
+    mockDb.insert.mockReturnValue({ values: vi.fn().mockReturnValue({ onConflictDoUpdate: vi.fn().mockReturnValue({ returning }) }) });
+    const app = makeApp(mockDb);
+    const res = await app.request('/v1/auth/verify', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Cookie': 'ml_nonce=test-nonce-hex',
+      },
+      body: JSON.stringify({ token: 'raw-token-abc' }),
+    });
+    expect(res.status).toBe(403);
+    expect(res.headers.get('set-cookie') ?? '').not.toContain('refresh_token=');
+  });
+
   it('clears ml_nonce cookie on successful verify', async () => {
     const app = makeApp(makeMockDb());
     const res = await app.request('/v1/auth/verify', {

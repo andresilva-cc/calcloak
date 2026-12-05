@@ -9,7 +9,7 @@ import logger from '../lib/logger.js';
 import { recordTransientNetworkError } from '../observability/transientErrorEscalation.js';
 import { runSyncCycle, runSubscribedSyncCycle, runWindowRefreshCycle } from './scheduler.js';
 import { runWebhookRenewal, ensureSubscriptionForCalendar, reauthorizeSubscriptionForId } from './webhooks.js';
-import { runCleanupForMapping, runCleanupForAccount, runResetForMapping, runRepointForMapping } from './cleanup.js';
+import { finalizeUserDeletionIfComplete, runCleanupForMapping, runCleanupForAccount, runResetForMapping, runRepointForMapping } from './cleanup.js';
 import { runCalendarRefresh } from './calendarRefresh.js';
 import { NeedsReauthError } from '../auth/tokenManager.js';
 import { emitNeedsReauthGauge } from './gauge.js';
@@ -183,6 +183,39 @@ export function createCleanupAuditEventsWorker(redisUrl: string): Worker {
 
   worker.on('failed', (job, err) => {
     logger.error({ jobId: job?.id, err }, 'cleanup-audit-events job marked as failed');
+    Sentry.captureException(err);
+  });
+
+  return worker;
+}
+
+export function createCleanupSessionsWorker(redisUrl: string): Worker {
+  const worker = new Worker<Record<string, never>>(
+    'cleanup-sessions',
+    async (job) => {
+      logger.info({ jobId: job.id }, 'Processing cleanup-sessions job');
+      try {
+        const repo = createRepository(db);
+        await repo.pruneExpiredSessions(new Date());
+        logger.info({ jobId: job.id }, 'cleanup-sessions job complete');
+      }
+      catch (err) {
+        logger.error({ jobId: job.id, err }, 'cleanup-sessions job failed');
+        throw err;
+      }
+    },
+    { connection: getBullmqConnection(redisUrl), concurrency: 1, lockDuration: LOCK_2MIN },
+  );
+
+  worker.on('error', (err) => {
+    logger.error({ err }, 'BullMQ cleanup-sessions worker error');
+    if (isTransientNetworkError(err)) {
+      recordTransientNetworkError();
+    }
+  });
+
+  worker.on('failed', (job, err) => {
+    logger.error({ jobId: job?.id, err }, 'cleanup-sessions job marked as failed');
     Sentry.captureException(err);
   });
 
@@ -389,9 +422,18 @@ export function createCleanupAccountWorker(redisUrl: string): Worker {
         await runCleanupForAccount(accountId, userId, db, redis);
       }
       catch (err) {
-        logger.error({ accountId, userId, jobId: job.id, err }, 'cleanup-account job failed');
-        throw err;
+        const isFinalAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+        const repo = createRepository(db);
+        if (!isFinalAttempt || (await repo.getUserStatus(userId)) !== 'deleting') {
+          logger.error({ accountId, userId, jobId: job.id, err }, 'cleanup-account job failed');
+          throw err;
+        }
+        // Account deletion must finish even if block removal keeps failing: drop the data anyway.
+        logger.error({ accountId, userId, jobId: job.id, err }, 'cleanup-account failed on final attempt during user deletion; deleting account data without removing remaining busy blocks');
+        Sentry.captureException(err);
+        await repo.hardDeleteAccount(accountId);
       }
+      await finalizeUserDeletionIfComplete(userId, db);
       logger.info({ accountId, userId, jobId: job.id }, 'cleanup-account job complete');
     },
     { connection: getBullmqConnection(redisUrl), concurrency: 1, lockDuration: LOCK_10MIN },

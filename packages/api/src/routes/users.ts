@@ -1,4 +1,4 @@
-import { eq, inArray, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 
 import type { getDb } from '@calcloak/shared/db';
@@ -12,6 +12,8 @@ import { checkRedisRateLimit } from '../middleware/rateLimit.js';
 import { auditEvent, AuditEventType } from '../lib/audit.js';
 import { logger } from '../lib/logger.js';
 import { getRedis } from '@calcloak/shared/redis';
+import { createRepository } from '@calcloak/engine/db/repository';
+import { enqueueCleanupAccount, getCleanupAccountQueue } from '@calcloak/engine/sync/queue';
 import { requireRedisUrl } from '../lib/redis.js';
 
 type Db = ReturnType<typeof getDb>;
@@ -370,75 +372,83 @@ usersRouter.get('/me/export', requireActive, async (c) => {
   return c.json(payload);
 });
 
-// DELETE /v1/users/me — requires active account
-usersRouter.delete('/me', requireActive, async (c) => {
+// DELETE /v1/users/me — blocks are removed by cleanup-account jobs; the engine deletes the user row after the last one.
+usersRouter.delete('/me', async (c) => {
   const { userId } = c.get('user');
   const db = c.get('db');
 
-  logger.warn({ userId }, 'Deleting user — orphaned busy blocks may remain in provider calendars');
-
-  // Cascade delete in dependency order to satisfy FK constraints
-  // 1. event_links (references sync_mappings)
-  await db
-    .delete(eventLinks)
-    .where(
-      inArray(
-        eventLinks.syncMappingId,
-        db.select({ id: syncMappings.id }).from(syncMappings).where(
-          inArray(
-            syncMappings.sourceCalendarId,
-            db.select({ id: calendars.id }).from(calendars).where(
-              inArray(
-                calendars.accountId,
-                db.select({ id: accounts.id }).from(accounts).where(eq(accounts.userId, userId)),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-
-  // 2. sync_mappings (references calendars)
-  await db
-    .delete(syncMappings)
-    .where(
-      inArray(
-        syncMappings.sourceCalendarId,
-        db.select({ id: calendars.id }).from(calendars).where(
-          inArray(
-            calendars.accountId,
-            db.select({ id: accounts.id }).from(accounts).where(eq(accounts.userId, userId)),
-          ),
-        ),
-      ),
-    );
-
-  // 3. calendars (references accounts)
-  await db
-    .delete(calendars)
-    .where(
-      inArray(
-        calendars.accountId,
-        db.select({ id: accounts.id }).from(accounts).where(eq(accounts.userId, userId)),
-      ),
-    );
-
-  // 4. accounts (references users)
-  await db
-    .delete(accounts)
-    .where(eq(accounts.userId, userId));
-
-  // 5. sessions (references users)
-  await db
-    .delete(sessions)
-    .where(eq(sessions.userId, userId));
-
-  // 6. user row
-  await db
-    .delete(users)
+  const rows = await db
+    .select({ status: users.status })
+    .from(users)
     .where(eq(users.id, userId));
 
-  // userId is set null by FK on delete, so write audit with null userId to preserve history
-  void auditEvent(c, { userId: null, eventType: AuditEventType.USER_DELETED, metadata: { deletedUserId: userId } }, db);
-  return c.body(null, 204);
+  const user = rows[0];
+  if (!user) {
+    // Deletion already completed — a retried DELETE is a no-op success.
+    return c.body(null, 204);
+  }
+
+  if (user.status !== 'active' && user.status !== 'deleting') {
+    return c.json(
+      { error: { code: ErrorCode.INVITE_REQUIRED, message: 'Account not activated. Redeem an invite code to continue.', status: 403 } },
+      403,
+    );
+  }
+
+  const now = new Date().toISOString();
+  const userCalendars = db
+    .select({ id: calendars.id })
+    .from(calendars)
+    .innerJoin(accounts, eq(calendars.accountId, accounts.id))
+    .where(eq(accounts.userId, userId));
+
+  const isFirstRequest = await db.transaction(async (tx) => {
+    const marked = await tx
+      .update(users)
+      .set({ status: 'deleting', updatedAt: now })
+      .where(and(eq(users.id, userId), eq(users.status, 'active')))
+      .returning({ id: users.id });
+
+    // Stop syncing so no new busy blocks are created while cleanup removes the existing ones.
+    await tx
+      .update(syncMappings)
+      .set({ pausedAt: now, pausedReason: 'user' })
+      .where(
+        and(
+          isNull(syncMappings.pausedAt),
+          or(
+            inArray(syncMappings.sourceCalendarId, userCalendars),
+            inArray(syncMappings.destinationCalendarId, userCalendars),
+          ),
+        ),
+      );
+
+    await tx.delete(sessions).where(eq(sessions.userId, userId));
+    return marked.length > 0;
+  });
+
+  // Includes soft-deleted accounts whose disconnect cleanup has not finished yet.
+  const accountRows = await db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(eq(accounts.userId, userId));
+
+  if (isFirstRequest) {
+    logger.info({ userId, accountCount: accountRows.length }, 'User deletion requested');
+    // userId is set null by FK once the user row is deleted, so write it null up front
+    void auditEvent(c, { userId: null, eventType: AuditEventType.USER_DELETED, metadata: { deletedUserId: userId, accountCount: accountRows.length } }, db);
+  }
+
+  if (accountRows.length === 0) {
+    await createRepository(db).finalizeUserDeletion(userId);
+    return c.body(null, 204);
+  }
+
+  // Re-enqueued on every retry: deduplicated while in flight, and recovers lost jobs.
+  const queue = getCleanupAccountQueue(process.env['REDIS_URL'] ?? '');
+  for (const account of accountRows) {
+    await enqueueCleanupAccount(queue, account.id, userId);
+  }
+
+  return c.json({ message: 'Account deletion started. Busy blocks are being removed and your data will be deleted shortly.' }, 202);
 });

@@ -429,6 +429,39 @@ describe('scheduleCleanupNotifications', () => {
   });
 });
 
+describe('cleanup-sessions queue', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('creates a BullMQ Queue named cleanup-sessions', async () => {
+    const { getCleanupSessionsQueue, _resetCleanupSessionsQueue } = await import('../queue.js');
+    _resetCleanupSessionsQueue();
+
+    getCleanupSessionsQueue('redis://localhost:6379');
+
+    const [[queueName, opts]] = MockQueue.mock.calls as unknown as [[string, { connection: unknown }]];
+    expect(queueName).toBe('cleanup-sessions');
+    expect(opts.connection).toBeDefined();
+  });
+
+  it('scheduleCleanupSessions registers a daily repeatable job with a stable scheduler ID', async () => {
+    const { getCleanupSessionsQueue, scheduleCleanupSessions, _resetCleanupSessionsQueue } = await import('../queue.js');
+    _resetCleanupSessionsQueue();
+
+    const queue = getCleanupSessionsQueue('redis://localhost:6379');
+    await scheduleCleanupSessions(queue);
+
+    const calls = mockUpsertJobScheduler.mock.calls as unknown as [string, { every: number }, unknown][];
+    expect(calls[0]?.[0]).toBe('cleanup-sessions');
+    expect(calls[0]?.[1].every).toBe(24 * 60 * 60 * 1000);
+  });
+});
+
 describe('getWebhookReauthorizeQueue', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -657,7 +690,6 @@ describe('enqueueCalendarRefresh', () => {
   });
 });
 
-// Regression: enqueueWebhookSubscribe must set jobId to dedup concurrent enqueues (O.59)
 describe('enqueueWebhookSubscribe', () => {
   const mockAdd = vi.fn().mockResolvedValue(undefined);
   let queue: Queue<{ sourceCalendarId: string }>;
@@ -682,43 +714,31 @@ describe('enqueueWebhookSubscribe', () => {
     expect(data?.sourceCalendarId).toBe('cal-abc');
   });
 
-  it('sets jobId to webhook-subscribe-<calendarId> for BullMQ dedup (O.59)', async () => {
+  it('force=true skips dedup entirely so the job always lands', async () => {
     const { enqueueWebhookSubscribe } = await import('../queue.js');
 
-    await enqueueWebhookSubscribe(queue as never, 'cal-xyz');
+    await enqueueWebhookSubscribe(queue as never, 'cal-abc', true);
 
-    const opts = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[0]?.[2];
-    expect(opts?.jobId).toBe('webhook-subscribe-cal-xyz');
-  });
-
-  it('two enqueues for the same calendar use the same jobId (dedup key)', async () => {
-    const { enqueueWebhookSubscribe } = await import('../queue.js');
-
-    await enqueueWebhookSubscribe(queue as never, 'cal-same');
-    await enqueueWebhookSubscribe(queue as never, 'cal-same');
-
-    const opts1 = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[0]?.[2];
-    const opts2 = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[1]?.[2];
-    expect(opts1?.jobId).toBe(opts2?.jobId);
-    expect(opts1?.jobId).toBe('webhook-subscribe-cal-same');
-  });
-
-  // Regression: jobId must not contain ':' (BullMQ rejects colon in custom job IDs)
-  it('jobId does not contain a colon (regression)', async () => {
-    const { enqueueWebhookSubscribe } = await import('../queue.js');
-
-    await enqueueWebhookSubscribe(queue as never, 'cal-abc');
-
-    const opts = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[0]?.[2];
-    expect(opts?.jobId).not.toContain(':');
+    const opts = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string; deduplication?: unknown }][])[0]?.[2];
+    expect(opts?.jobId).toBeUndefined();
+    expect(opts?.deduplication).toBeUndefined();
   });
 });
 
-// Repeat requests for the same mapping/account must not be swallowed by a retained finished job.
+// Repeat requests for the same mapping/account/calendar must not be swallowed by a retained finished job.
 // Simple-mode BullMQ deduplication (no ttl) collapses submits only while a job is in flight.
 type DedupOpts = { jobId?: string; deduplication?: { id: string; ttl?: number } };
 
 const inFlightDedupCases = [
+  {
+    name: 'enqueueWebhookSubscribe',
+    jobName: 'webhook-subscribe',
+    dedupId: 'webhook-subscribe-target-1',
+    enqueue: async (q: unknown) => {
+      const { enqueueWebhookSubscribe } = await import('../queue.js');
+      await enqueueWebhookSubscribe(q as never, 'target-1');
+    },
+  },
   {
     name: 'enqueueCleanupMapping',
     jobName: 'cleanup-mapping',
@@ -896,6 +916,7 @@ describe('queue job-options profile', () => {
     '_resetCleanupSyncHistoryQueue',
     '_resetCleanupNotificationsQueue',
     '_resetCleanupAuditEventsQueue',
+    '_resetCleanupSessionsQueue',
     '_resetCleanupMappingQueue',
     '_resetCleanupAccountQueue',
   ] as const;
@@ -904,6 +925,7 @@ describe('queue job-options profile', () => {
     'getCleanupSyncHistoryQueue',
     'getCleanupNotificationsQueue',
     'getCleanupAuditEventsQueue',
+    'getCleanupSessionsQueue',
     'getCleanupMappingQueue',
     'getCleanupAccountQueue',
   ] as const;

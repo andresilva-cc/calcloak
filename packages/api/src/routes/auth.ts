@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
+import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { getRedis } from '@calcloak/shared/redis';
 
@@ -32,6 +33,16 @@ type AppVariables = {
 };
 
 export const authRouter = new Hono<{ Variables: AppVariables }>();
+
+// A user whose account deletion is in progress must not get a new session.
+function accountDeletionInProgress(c: Context<{ Variables: AppVariables }>, userId: string, db: Db): Response {
+  void auditEvent(c, { userId, eventType: AuditEventType.LOGIN_FAILED, metadata: { reason: 'account_deletion_in_progress' } }, db);
+  clearNonceCookie(c);
+  return c.json(
+    { error: { code: ErrorCode.FORBIDDEN, message: 'This account is being deleted.', status: 403 } },
+    403,
+  );
+}
 
 function isProduction(): boolean {
   return process.env['NODE_ENV'] === 'production';
@@ -259,6 +270,9 @@ authRouter.post('/verify', async (c) => {
     }
 
     const user = await findOrCreateUser(db, record.email);
+    if (user.status === 'deleting') {
+      return accountDeletionInProgress(c, user.id, db);
+    }
     const sessionId = await createSession(db, user.id);
     setRefreshCookie(c, sessionId);
     clearNonceCookie(c);
@@ -302,6 +316,9 @@ authRouter.post('/verify', async (c) => {
     await clearAttempts(redis, emailStr);
 
     const user = await findOrCreateUser(db, record.email);
+    if (user.status === 'deleting') {
+      return accountDeletionInProgress(c, user.id, db);
+    }
     const sessionId = await createSession(db, user.id);
     setRefreshCookie(c, sessionId);
     clearNonceCookie(c);

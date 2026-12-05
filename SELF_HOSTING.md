@@ -208,7 +208,7 @@ UPDATE users SET role = 'admin', status = 'active' WHERE email = 'you@example.co
 ## 6. Postgres and Redis
 
 - **Postgres 16+**: any managed service (Railway, Neon, Supabase, RDS) or your own. Calcloak only uses standard SQL, with no extensions. Set `DATABASE_SSL=require` if your provider needs TLS.
-- **Redis 7+**: managed Redis, Upstash, or your own. Don’t use an eviction policy that drops keys (`allkeys-lru` and similar), because BullMQ needs its keys to stick around. `noeviction` is the safe choice. Persistence (AOF or RDB) is nice to have but optional. If Redis is wiped, the engine rebuilds every user’s schedule at boot, and in-flight jobs run again on the next cycle.
+- **Redis 7+**: managed Redis, Upstash, or your own. Don’t use an eviction policy that drops keys (`allkeys-lru` and similar), because BullMQ needs its keys to stick around. `noeviction` is the safe choice. Persistence (AOF or RDB) is nice to have but optional. If Redis is wiped, the engine rebuilds every user’s schedule at boot and re-queues unfinished account deletions, and in-flight jobs run again on the next cycle.
 - Both should be in the same region as the API and engine.
 
 ## 7. Deploy (example recipe)

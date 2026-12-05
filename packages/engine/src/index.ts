@@ -12,10 +12,10 @@ import logger from './lib/logger.js';
 import { startQueueDepthEmitter } from './observability/queue-depth.js';
 import { recordTransientNetworkError } from './observability/transientErrorEscalation.js';
 import { startWebhookZeroDeliveryChecker } from './observability/webhook-zero-delivery.js';
-import { rebuildUserSchedulers } from './sync/bootstrap.js';
+import { rebuildUserSchedulers, resumePendingUserDeletions } from './sync/bootstrap.js';
 import { reconcileReauthNotifications } from './sync/notifications.js';
-import { getCleanupAuditEventsQueue, getCleanupNotificationsQueue, getCleanupSyncHistoryQueue, getNeedsReauthGaugeQueue, getSubscribedSyncQueue, getSyncQueue, getWebhookRenewalQueue, getWindowRefreshQueue, scheduleCleanupAuditEvents, scheduleCleanupNotifications, scheduleCleanupSyncHistory, scheduleNeedsReauthGauge, scheduleWebhookRenewal } from './sync/queue.js';
-import { createCalendarRefreshWorker, createCleanupAccountWorker, createCleanupAuditEventsWorker, createCleanupMappingWorker, createCleanupNotificationsWorker, createCleanupSyncHistoryWorker, createNeedsReauthGaugeWorker, createRepointMappingWorker, createResetMappingWorker, createSubscribedSyncWorker, createSyncWorker, createWebhookReauthorizeWorker, createWebhookRenewalWorker, createWebhookSubscribeWorker, createWindowRefreshWorker } from './sync/worker.js';
+import { getCleanupAccountQueue, getCleanupAuditEventsQueue, getCleanupNotificationsQueue, getCleanupSessionsQueue, getCleanupSyncHistoryQueue, getNeedsReauthGaugeQueue, getSubscribedSyncQueue, getSyncQueue, getWebhookRenewalQueue, getWindowRefreshQueue, scheduleCleanupAuditEvents, scheduleCleanupNotifications, scheduleCleanupSessions, scheduleCleanupSyncHistory, scheduleNeedsReauthGauge, scheduleWebhookRenewal } from './sync/queue.js';
+import { createCalendarRefreshWorker, createCleanupAccountWorker, createCleanupAuditEventsWorker, createCleanupMappingWorker, createCleanupNotificationsWorker, createCleanupSessionsWorker, createCleanupSyncHistoryWorker, createNeedsReauthGaugeWorker, createRepointMappingWorker, createResetMappingWorker, createSubscribedSyncWorker, createSyncWorker, createWebhookReauthorizeWorker, createWebhookRenewalWorker, createWebhookSubscribeWorker, createWindowRefreshWorker } from './sync/worker.js';
 
 if (process.env['SENTRY_DSN']) {
   Sentry.init({
@@ -191,6 +191,7 @@ function main(): void {
   const calendarRefreshWorker = createCalendarRefreshWorker(REDIS_URL);
   const needsReauthGaugeWorker = createNeedsReauthGaugeWorker(REDIS_URL);
   const cleanupAuditEventsWorker = createCleanupAuditEventsWorker(REDIS_URL);
+  const cleanupSessionsWorker = createCleanupSessionsWorker(REDIS_URL);
   const subscribedSyncWorker = createSubscribedSyncWorker(REDIS_URL);
 
   // Schedule repeatable jobs (idempotent — upsertJobScheduler is safe to call on every restart)
@@ -219,6 +220,11 @@ function main(): void {
     logger.error({ err }, 'Failed to schedule cleanup-audit-events job');
   });
 
+  const cleanupSessionsQueue = getCleanupSessionsQueue(REDIS_URL);
+  scheduleCleanupSessions(cleanupSessionsQueue).catch((err: unknown) => {
+    logger.error({ err }, 'Failed to schedule cleanup-sessions job');
+  });
+
   // rebuild per-user schedulers after a Redis wipe (best-effort)
   const syncQueueForRebuild = getSyncQueue(REDIS_URL);
   const windowRefreshQueueForRebuild = getWindowRefreshQueue(REDIS_URL);
@@ -229,6 +235,14 @@ function main(): void {
     })
     .catch((err: unknown) => {
       logger.error({ err }, 'Failed to rebuild per-user schedulers on boot (non-fatal)');
+    });
+
+  resumePendingUserDeletions(createRepository(db), getCleanupAccountQueue(REDIS_URL))
+    .then((count) => {
+      logger.info({ count }, 'Resumed pending account deletions on boot');
+    })
+    .catch((err: unknown) => {
+      logger.error({ err }, 'Failed to resume pending account deletions on boot (non-fatal)');
     });
 
   const workers = [
@@ -246,6 +260,7 @@ function main(): void {
     calendarRefreshWorker,
     needsReauthGaugeWorker,
     cleanupAuditEventsWorker,
+    cleanupSessionsWorker,
     subscribedSyncWorker,
   ];
 
@@ -315,7 +330,7 @@ function main(): void {
   process.on('unhandledRejection', createUnhandledRejectionHandler(drainWorkers));
   process.on('uncaughtException', createUncaughtExceptionHandler(drainWorkers));
 
-  logger.info('Sync, window-refresh, subscribed-sync, cleanup-sync-history, cleanup-notifications, cleanup-audit-events, webhook-renew, webhook-subscribe, webhook-reauthorize, cleanup-mapping, reset-mapping, repoint-mapping, cleanup-account, calendar-refresh, and needs-reauth-gauge workers started; waiting for jobs from Redis queue');
+  logger.info('Sync, window-refresh, subscribed-sync, cleanup-sync-history, cleanup-notifications, cleanup-audit-events, cleanup-sessions, webhook-renew, webhook-subscribe, webhook-reauthorize, cleanup-mapping, reset-mapping, repoint-mapping, cleanup-account, calendar-refresh, and needs-reauth-gauge workers started; waiting for jobs from Redis queue');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

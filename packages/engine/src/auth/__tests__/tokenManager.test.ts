@@ -1859,3 +1859,42 @@ describe('makeTokensRefreshedCallback — conditional write under concurrency', 
     expect(updateSpy).not.toHaveBeenCalled();
   });
 });
+
+describe('ensureValidToken — disconnected account (deleted_at set)', () => {
+  beforeAll(() => {
+    vi.stubEnv('GOOGLE_CLIENT_ID', 'test-client-id');
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', 'test-client-secret');
+  });
+
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
+  async function disconnectedAccount() {
+    const { repo, store } = createTestSetup();
+    const account = await repo.upsertAccount({
+      provider: 'microsoft',
+      email: 'user@example.com',
+      accessToken: 'enc-access',
+      refreshToken: 'enc-refresh',
+      tokenExpiry: Math.floor(Date.now() / 1000) + 3600,
+      userId: 'user-1',
+      providerAccountId: 'disc-oid',
+      providerTenantId: '',
+    });
+    store.accounts.set(account.id, { ...account, deletedAt: new Date().toISOString() });
+    const mockRedis = { set: vi.fn().mockResolvedValue('OK'), eval: vi.fn().mockResolvedValue(1) } as never;
+    return { repo, account: store.accounts.get(account.id)!, mockRedis };
+  }
+
+  it('by default treats a disconnected account as unusable (sync and webhooks never act on it)', async () => {
+    const { repo, account, mockRedis } = await disconnectedAccount();
+    await expect(ensureValidToken(account, repo, undefined, mockRedis)).rejects.toThrow(NeedsReauthError);
+  });
+
+  it('with includeDisconnected, returns a usable token so cleanup can remove its busy blocks', async () => {
+    const { repo, account, mockRedis } = await disconnectedAccount();
+    const token = await ensureValidToken(account, repo, undefined, mockRedis, { includeDisconnected: true });
+    expect(token).toEqual({ provider: 'microsoft', accessToken: 'enc-access' });
+  });
+});

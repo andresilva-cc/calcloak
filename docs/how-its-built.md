@@ -79,7 +79,7 @@ Webhooks only make sync faster. A per-user poll every 15 minutes (`SYNC_POLL_INT
 | `subscribed-sync` (per user) | hourly                               | Windowed polling of read-only/subscribed calendars that cannot have webhooks |
 | `webhook-renew`              | every 6 h                            | Renew subscriptions expiring within 24 h, then fill gaps                     |
 | `calendar-refresh`           | daily, plus on demand                | Discover calendars created after the account was connected                   |
-| cleanup jobs                 | daily                                | Prune sync history, notifications, audit events                              |
+| cleanup jobs                 | daily                                | Prune sync history, notifications, audit events, expired sessions            |
 
 The daily window refresh is staggered by hashing the user ID into a minute-of-day slot (`crc32(userId) % 1440`), so a large install never rescans every calendar at the same moment.
 
@@ -194,7 +194,9 @@ OAuth refresh looks simple until two workers refresh the same account at once an
 - Per busy block, an event link: source event ID, destination event ID, start, end, status, and recurring-series ID. **No titles, descriptions or attendees.**
 - Sync history counts, in-app notifications, and an audit log of security-relevant actions (with IP and user agent).
 
-**What is not stored:** event titles, descriptions, locations, or attendee lists. The engine reads them only transiently, as part of the provider’s response.
+**What is not stored:** event titles, descriptions, locations, or attendee lists.
+
+**What is fetched.** Google source listings request only the fields sync uses (`fields`: ID, start/end, status, transparency, private extended properties, recurrence, recurring-event ID, plus page and sync tokens), so titles, descriptions, attendees and locations are never sent to Calcloak. Microsoft recurring-instance listings are narrowed the same way with `$select`. Microsoft's main listing, `calendarView/delta`, does not support `$select`, so Graph returns full events there; the engine discards everything but the same fields in memory.
 
 **Sign-in.** Sign-in is passwordless. The API emails a magic link plus a one-time code that is valid for 15 minutes; only a SHA-256 hash of the link token is kept, in Redis. A successful sign-in issues a 15-minute HS256 access token backed by a server-side session row.
 

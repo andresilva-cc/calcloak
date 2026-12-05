@@ -301,6 +301,7 @@ describe('ALL_QUEUE_NAMES registry', () => {
       'cleanup-sync-history',
       'cleanup-notifications',
       'cleanup-audit-events',
+      'cleanup-sessions',
       'webhook-renew',
       'webhook-subscribe',
       'cleanup-mapping',
