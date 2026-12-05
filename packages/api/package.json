@@ -21,7 +21,7 @@
     "@sentry/node": "^9.0.0",
     "disposable-email-domains": "^1.0.62",
     "drizzle-orm": "*",
-    "hono": "^4.13.16",
+    "hono": "^4.13.23",
     "ioredis": "^5.10.1",
     "jose": "^5.10.0",
     "pino": "^9.6.0",
