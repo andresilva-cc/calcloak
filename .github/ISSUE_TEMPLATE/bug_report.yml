@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in Calcloak doesn’t work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please remove event titles, email addresses and tokens from anything you paste. For security issues, use the Security tab instead.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Commit SHA or date of the `main` you’re running.
+    validations:
+      required: true
+  - type: dropdown
+    id: providers
+    attributes:
+      label: Providers involved
+      multiple: true
+      options:
+        - Google Calendar
+        - Outlook.com
+        - Microsoft 365
+    validations:
+      required: true
+  - type: input
+    id: hosting
+    attributes:
+      label: Where it runs
+      description: For example local, Docker, Railway, Fly, a VPS.
+  - type: checkboxes
+    id: webhooks
+    attributes:
+      label: Webhooks
+      options:
+        - label: "`WEBHOOK_CALLBACK_BASE_URL` is set (real-time sync)"
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened
+      description: Steps to reproduce, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: API or engine log lines around the problem.
+      render: text

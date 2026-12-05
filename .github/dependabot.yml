@@ -1,0 +1,29 @@
+version: 2
+
+updates:
+  # GitHub Actions — pin version tags and keep SHAs current
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  # npm — monorepo root + all workspaces (npm workspaces are discovered automatically)
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Cooldown: wait 5 days after a package is published before Dependabot proposes it.
+    # Reduces same-day compromised-publish risk (supply chain hardening).
+    # Security updates are exempt from cooldown by Dependabot's design.
+    cooldown:
+      default-days: 5
+    groups:
+      # Group all non-breaking npm updates into a single PR to reduce noise
+      npm-dependencies:
+        update-types:
+          - minor
+          - patch

@@ -1,0 +1,2 @@
+DROP INDEX "accounts_provider_email_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "accounts_provider_identity_idx" ON "accounts" USING btree ("provider","provider_tenant_id","provider_account_id");

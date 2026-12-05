@@ -1,0 +1,233 @@
+/*
+ * Calcloak design tokens + shared base styles (Tailwind v4).
+ * Consumers: `@import 'tailwindcss';` then `@import '@calcloak/ui/theme.css';`.
+ */
+
+/* Generate utilities used by the shared components in every consumer. */
+@source "../";
+
+@theme {
+  /* Surface colors */
+  --color-canvas: oklch(0.145 0.014 275);
+  --color-surface: oklch(0.175 0.014 275);
+  --color-surface-hover: oklch(0.205 0.014 275);
+  --color-surface-active: oklch(0.225 0.012 275);
+  --color-overlay: oklch(0.145 0.014 275 / 0.82);
+
+  /* Edge colors */
+  --color-subtle: oklch(0.235 0.014 275);
+  --color-emphasis: oklch(0.305 0.018 275);
+  --color-focus-ring: oklch(0.620 0.104 220);
+
+  /* Content colors */
+  --color-primary: oklch(0.945 0.004 270);
+  --color-secondary: oklch(0.700 0.020 275);
+  --color-muted: oklch(0.625 0.020 275);
+  --color-inverse: oklch(0.145 0.014 275);
+
+  /* Accent tokens */
+  --color-accent: oklch(0.720 0.104 220);
+  --color-accent-hover: oklch(0.780 0.104 220);
+  --color-accent-active: oklch(0.660 0.104 220);
+  --color-accent-subtle: oklch(0.720 0.104 220 / 0.10);
+  --color-accent-foreground: oklch(0.145 0.014 275);
+
+  /* Violet tokens — gradient-only, never standalone */
+  --color-violet: oklch(0.640 0.180 290);
+  --color-violet-subtle: oklch(0.640 0.180 290 / 0.08);
+
+  /* Semantic tokens */
+  --color-success: oklch(0.765 0.177 163);
+  --color-success-subtle: oklch(0.765 0.177 163 / 0.10);
+  --color-success-foreground: oklch(0.810 0.177 163);
+
+  --color-warning: oklch(0.795 0.160 84);
+  --color-warning-subtle: oklch(0.795 0.160 84 / 0.10);
+  --color-warning-foreground: oklch(0.840 0.160 84);
+
+  --color-error: oklch(0.680 0.160 10);
+  /* Fills that carry white text: `error` is too light for it (3.11:1); `error-fill` is 4.86:1. */
+  --color-error-fill: oklch(0.570 0.160 10);
+  --color-error-fill-hover: oklch(0.510 0.160 10);
+  --color-error-fill-active: oklch(0.450 0.160 10);
+  --color-error-subtle: oklch(0.680 0.160 10 / 0.10);
+  --color-error-foreground: oklch(0.730 0.160 10);
+
+  --color-info: oklch(0.720 0.104 220);
+  --color-info-subtle: oklch(0.720 0.104 220 / 0.10);
+  --color-info-foreground: oklch(0.780 0.104 220);
+
+  /* Font families */
+  --font-heading:
+    'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans:
+    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono:
+    'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace;
+
+  /* Border radius */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+
+  /* Shadow tokens */
+  --shadow-xs: 0 1px 3px 0 rgba(0, 0, 0, 0.2);
+  --shadow-sm: 0 2px 4px 0 rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+  --shadow-glow-accent:
+    0 4px 20px rgba(91, 176, 204, 0.2), 0 2px 8px rgba(167, 139, 250, 0.12);
+
+  /* Animation duration tokens */
+  --animate-duration-fast: 100ms;
+  --animate-duration-normal: 150ms;
+  --animate-duration-slow: 300ms;
+}
+
+/* Gradient CSS custom properties */
+:root {
+  --gradient-text: linear-gradient(90deg, #5bb0cc 0%, #7c9ef5 60%, #a78bfa 100%);
+  --gradient-text-vertical: linear-gradient(180deg, #5bb0cc 0%, #7c9ef5 60%, #a78bfa 100%);
+  --gradient-line: linear-gradient(
+    90deg,
+    transparent,
+    rgba(91, 176, 204, 0.35),
+    rgba(167, 139, 250, 0.35),
+    transparent
+  );
+  --gradient-btn: linear-gradient(135deg, #5bb0cc 0%, #8b7de8 100%);
+  --gradient-btn-hover: linear-gradient(135deg, #70c4de 0%, #a78bfa 100%);
+  --gradient-border: linear-gradient(
+    135deg,
+    rgba(91, 176, 204, 0.3) 0%,
+    transparent 50%,
+    rgba(167, 139, 250, 0.25) 100%
+  );
+  --shadow-focus-accent: 0 0 0 3px rgba(91,176,204,0.15);
+  --shadow-focus-error: 0 0 0 3px oklch(0.680 0.160 10 / 0.35);
+  --shadow-dot-healthy: 0 0 0 4px rgba(52,211,153,0.12), 0 0 12px rgba(52,211,153,0.3);
+  --shadow-dot-warning: 0 0 0 4px rgba(251,191,36,0.10), 0 0 12px rgba(251,191,36,0.25);
+  --shadow-dot-error: 0 0 0 4px oklch(0.680 0.160 10 / 0.12), 0 0 12px oklch(0.680 0.160 10 / 0.30);
+
+  /* Ambient glow gradients */
+  --glow-hero: radial-gradient(ellipse 80% 60% at 50% 30%, rgba(91,176,204,0.09) 0%, transparent 70%);
+  --glow-diagram: radial-gradient(ellipse 60% 50% at 35% 45%, rgba(91,176,204,0.08) 0%, transparent 70%), radial-gradient(ellipse 50% 50% at 70% 55%, rgba(167,139,250,0.05) 0%, transparent 70%);
+  --glow-cta: radial-gradient(ellipse 40% 50% at 40% 50%, rgba(91,176,204,0.06) 0%, transparent 70%), radial-gradient(ellipse 40% 50% at 60% 50%, rgba(167,139,250,0.04) 0%, transparent 70%);
+  --glow-timeline: linear-gradient(180deg, var(--color-accent) 0%, var(--color-violet) 50%, rgba(167,139,250,0.15) 100%);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-primary);
+  font-family: var(--font-sans);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Global focus-visible style for all interactive elements */
+:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Ensure inline links get rounded focus outlines */
+a:focus-visible {
+  border-radius: 4px;
+}
+
+/* Remove default focus outline — our focus-visible handles it */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Gradient utility classes */
+
+.gradient-border-hover {
+  position: relative;
+  border: 1px solid var(--color-subtle);
+  transition: border-color 0.3s;
+}
+
+.gradient-border-hover::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--gradient-border);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.gradient-border-hover:hover::before {
+  opacity: 1;
+}
+
+.gradient-border-hover:hover {
+  border-color: transparent;
+}
+
+/* Calcloak logo mark — back shape: text-muted at rest, accent on hover (desktop only) */
+.logo .logo-back-shape {
+  fill: var(--color-muted);
+}
+
+@media (hover: hover) {
+  .logo:hover .logo-back-shape {
+    fill: var(--color-accent);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .logo .logo-back-shape {
+      transition: fill 180ms ease-out;
+    }
+  }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@layer utilities {
+  .tracking-overline {
+    letter-spacing: 0.08em;
+  }
+
+  .text-2xs {
+    font-size: 11px;
+  }
+
+  .text-xs-plus {
+    font-size: 13px;
+  }
+
+  .text-sm-plus {
+    font-size: 15px;
+  }
+}
+
+/* Ambient glow utility */
+.ambient-glow {
+  background: radial-gradient(ellipse 80% 70% at 50% 50%, rgba(91,176,204,0.08) 0%, transparent 70%);
+  pointer-events: none;
+}

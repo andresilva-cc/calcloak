@@ -1,0 +1,216 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1773627761881,
+      "tag": "0000_thin_fallen_one",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1773634692901,
+      "tag": "0001_bizarre_purple_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1773661464649,
+      "tag": "0002_useful_wonder_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1773691952969,
+      "tag": "0003_brainy_frog_thor",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1774304746527,
+      "tag": "0004_shallow_screwball",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1780006549976,
+      "tag": "0005_widen_event_links_unique_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1780011549647,
+      "tag": "0006_optimal_slipstream",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1780023312303,
+      "tag": "0007_webhook_subscriptions_calendar_provider_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1780025972199,
+      "tag": "0008_audit_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1780030288666,
+      "tag": "0009_worker_heartbeat",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1780035923045,
+      "tag": "0010_accounts_user_id_active_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1780038547361,
+      "tag": "0011_users_feature_flags",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1780041690181,
+      "tag": "0012_accounts_token_expiry_bigint",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1780042429421,
+      "tag": "0013_provider_identity_claims",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1780045814340,
+      "tag": "0014_missing_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1780172969520,
+      "tag": "0015_round_killer_shrike",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1780183892851,
+      "tag": "0016_medical_human_torch",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1780363023623,
+      "tag": "0017_add_mapping_paused_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1780407624663,
+      "tag": "0018_add_paused_reason",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1780461530441,
+      "tag": "0019_aspiring_quasimodo",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1780470242211,
+      "tag": "0020_dry_meltdown",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1780480510382,
+      "tag": "0021_add_calendar_kind_is_writable",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1780514749017,
+      "tag": "0022_add_calendar_poll_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1780529352881,
+      "tag": "0023_add_calendar_403_failures",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1780532487687,
+      "tag": "0024_elite_celestials",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1780712688054,
+      "tag": "0025_gigantic_living_tribunal",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1780887311719,
+      "tag": "0026_magic_link_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1780940827556,
+      "tag": "0027_drop_waitlist_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1781554913170,
+      "tag": "0028_add_calendar_delta_failures",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1781558298809,
+      "tag": "0029_timestamptz_six_columns",
+      "breakpoints": true
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+[build]
+buildCommand = "npm -w @calcloak/api run typecheck"
+watchPatterns = ["/packages/api/**", "/packages/shared/**", "/packages/engine/**"]
+
+[deploy]
+startCommand = "npm --workspace @calcloak/api run start"
+preDeployCommand = "npx drizzle-kit migrate"
+# ALWAYS restarts regardless of exit code (including clean exit 0): with
+# ON_FAILURE, Railway does not restart a process that exited cleanly.
+restartPolicyType = "ALWAYS"
+healthcheckPath = "/health/live"

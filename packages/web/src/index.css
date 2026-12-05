@@ -1,0 +1,115 @@
+@import 'tailwindcss';
+@import '@calcloak/ui/theme.css';
+
+/* Radix dropdown/select items get focus on hover — suppress the outline */
+[role="menuitem"]:focus-visible,
+[role="option"]:focus-visible {
+  outline: none;
+}
+
+/* SyncPulse animations */
+
+@keyframes pulse-slow {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+.animate-pulse-slow {
+  animation: pulse-slow 3s ease-in-out infinite;
+}
+
+@keyframes dot-acknowledge {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.6);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ActivityFeed row enter animation */
+
+@keyframes feed-row-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.feed-row-enter {
+  animation: feed-row-enter 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse-slow {
+    animation: none;
+  }
+  .feed-row-enter {
+    animation: none;
+  }
+}
+
+/* Status dot pulse animation */
+
+@keyframes status-pulse {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+.status-dot-pulse {
+  position: relative;
+}
+
+.status-dot-pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: inherit;
+  animation: status-pulse 2000ms ease-out infinite;
+}
+
+/* First-sync celebration pop animation */
+
+@keyframes first-sync-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-first-sync-pop {
+  animation: first-sync-pop var(--animate-duration-slow) ease-out both;
+}
+
+@keyframes first-sync-check {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-first-sync-check {
+  animation: first-sync-check var(--animate-duration-slow) 120ms ease-out both;
+}
+

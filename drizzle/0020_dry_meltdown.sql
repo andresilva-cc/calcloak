@@ -1,0 +1,1 @@
+CREATE INDEX "event_links_mapping_direction_start_idx" ON "event_links" USING btree ("sync_mapping_id","direction","source_start");

@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    // Root tsc -p includes packages/engine/src; these match engine's tsconfig so its email module (jsx + `with { type: 'json' }` imports) typechecks here too.
+    "jsx": "react-jsx",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "resolveJsonModule": true
+  },
+  "include": ["packages/engine/src/**/*.ts", "scripts/**/*.ts"]
+}

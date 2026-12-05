@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "last_window_refresh_at" text;

@@ -1,0 +1,1 @@
+ALTER TABLE "sync_mappings" ADD COLUMN "paused_at" text;

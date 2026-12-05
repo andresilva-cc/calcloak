@@ -1,0 +1,1 @@
+ALTER TABLE "calendars" ADD COLUMN "consecutive_403_failures" integer DEFAULT 0;

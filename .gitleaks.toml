@@ -1,0 +1,38 @@
+# Gitleaks configuration for Calcloak
+# https://github.com/gitleaks/gitleaks#configuration
+#
+# allowlist entries suppress known false positives in test fixtures.
+# Every entry must have a comment explaining why it is safe to ignore.
+
+title = "Calcloak"
+
+[allowlist]
+  description = "Test-fixture values that are structurally secret-shaped but contain no real credentials"
+
+  # Paths whose entire content is excluded from scanning.
+  # These files use synthetic/placeholder values to exercise crypto/redaction logic —
+  # they test that secrets ARE validated or NOT leaked, so they necessarily contain
+  # fake tokens (e.g. 'a'.repeat(64) as ENCRYPTION_KEY, 'a'.repeat(32) as JWT_SECRET).
+  paths = [
+    # Sentry scrubber tests: uses strings like "super-secret", "rt-secret",
+    # "at-secret" as sentinel values to assert they get redacted.
+    '''packages/shared/src/__tests__/sentry-scrub\.test\.ts''',
+
+    # Logger-redact tests: uses "cs-secret", "at-secret", "Bearer header-secret"
+    # as sentinel values to assert pino redaction paths work correctly.
+    '''packages/shared/src/__tests__/logger-redact\.test\.ts''',
+
+    # Shared crypto tests: VALID_KEY = 'a'.repeat(64) — a 64-char all-'a' string
+    # used to exercise encrypt/decrypt; structurally matches a hex ENCRYPTION_KEY.
+    '''packages/shared/src/__tests__/crypto\.test\.ts''',
+
+    # Engine crypto tests: same VALID_KEY = 'a'.repeat(64) fixture.
+    '''packages/engine/src/lib/crypto\.test\.ts''',
+
+    # JWT tests: VALID_SECRET = 'a'.repeat(32) — 32-char fixture for JWT_SECRET validation.
+    '''packages/api/src/auth/__tests__/jwt\.test\.ts''',
+
+    # API app integration tests: VALID_JWT_SECRET = 'a'.repeat(32) and
+    # VALID_ENCRYPTION_KEY = 'a'.repeat(64) used to bootstrap the Hono app under test.
+    '''packages/api/src/__tests__/app\.test\.ts''',
+  ]

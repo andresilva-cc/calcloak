@@ -1,0 +1,1 @@
+CREATE INDEX "accounts_user_id_active_idx" ON "accounts" USING btree ("user_id") WHERE deleted_at IS NULL;

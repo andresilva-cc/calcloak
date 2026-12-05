@@ -1,0 +1,1 @@
+ALTER TABLE "accounts" ALTER COLUMN "token_expiry" SET DATA TYPE bigint;

@@ -1,0 +1,36 @@
+{
+  "layout": {
+    "footer": {
+      "sentBy": "Enviado pelo Calcloak.",
+      "contact": "Dúvidas? Fale com {{supportEmail}}."
+    }
+  },
+  "magic_link": {
+    "subject": "Seu link de acesso ao Calcloak",
+    "preview": "Entre no Calcloak — este link expira em 15 minutos.",
+    "heading": "Entre no Calcloak",
+    "body": "Alguém solicitou um link de acesso para sua conta do Calcloak. Use o botão ou o código abaixo para entrar. Ambos expiram em 15 minutos. Se não foi você, pode ignorar este e-mail — ninguém consegue entrar sem ele.",
+    "cta": "Entrar no Calcloak",
+    "otpLabel": "Ou insira este código de 6 dígitos na página de acesso:",
+    "urlFallback": "Se o botão não funcionar, copie e cole este link no seu navegador:",
+    "footerReason": "Você recebeu este e-mail porque alguém solicitou um link de acesso para sua conta do Calcloak."
+  },
+  "welcome": {
+    "subject": "Boas-vindas ao Calcloak",
+    "preview": "Sua conta está pronta — conecte um calendário para começar.",
+    "heading": "Boas-vindas ao Calcloak",
+    "body": "Sua conta está pronta. O Calcloak sincroniza seus eventos pessoais no calendário de trabalho como blocos opacos de ocupado — os colegas veem que você está ocupado, nunca o motivo.",
+    "cta": "Abrir o Calcloak",
+    "secondary": "Para começar, conecte um calendário e escolha o que sincronizar.",
+    "footerReason": "Você recebeu este e-mail porque criou uma conta no Calcloak."
+  },
+  "approval": {
+    "subject": "Você entrou — boas-vindas ao Calcloak",
+    "preview": "Sua conta foi aprovada — entre para começar a sincronizar.",
+    "heading": "Você entrou!",
+    "body": "Sua conta foi aprovada. Entre para conectar seus calendários e começar a sincronizar.",
+    "cta": "Entrar no Calcloak",
+    "secondary": "Dúvidas? Fale com quem administra esta instância do Calcloak.",
+    "footerReason": "Você recebeu este e-mail porque seu acesso ao Calcloak foi aprovado."
+  }
+}

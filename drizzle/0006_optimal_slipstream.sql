@@ -1,0 +1,2 @@
+DROP INDEX "sync_mappings_src_dst_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "sync_mappings_src_dst_idx" ON "sync_mappings" USING btree ("source_calendar_id","destination_calendar_id") WHERE deleted_at IS NULL;

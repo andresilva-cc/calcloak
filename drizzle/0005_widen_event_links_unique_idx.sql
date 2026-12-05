@@ -1,0 +1,2 @@
+DROP INDEX "event_links_mapping_source_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "event_links_mapping_source_idx" ON "event_links" USING btree ("sync_mapping_id","source_event_id","direction");

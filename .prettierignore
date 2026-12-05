@@ -1,0 +1,8 @@
+*.ts
+*.tsx
+*.js
+*.mjs
+*.cjs
+*.mts
+package-lock.json
+drizzle/meta/

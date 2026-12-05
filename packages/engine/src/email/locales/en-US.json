@@ -1,0 +1,44 @@
+{
+  "layout": {
+    "footer": {
+      "sentBy": "Sent by Calcloak.",
+      "contact": "Questions? Contact {{supportEmail}}.",
+      "reason": "You received this because an account or sync needs your attention."
+    }
+  },
+  "account_disconnected": {
+    "subject": "Reconnect your {provider} account to resume syncing",
+    "preview": "Your {provider} account stopped working — reconnect to resume.",
+    "heading": "Your {provider} account needs reconnecting",
+    "body": "Calcloak lost access to your {provider} account {email} and paused syncing. Reconnect it to resume.",
+    "cta": "Reconnect account"
+  },
+  "access_revoked": {
+    "subject": "Reconnect your {provider} account to resume syncing",
+    "preview": "{provider} revoked access to {email} — reconnect to resume.",
+    "heading": "Access to your {provider} account was revoked",
+    "body": "{provider} revoked Calcloak's access to {email}, so syncing is paused. Reconnect the account to resume.",
+    "cta": "Reconnect account"
+  },
+  "permission_lost": {
+    "subject": "A mapping was paused — write access was removed",
+    "preview": "A calendar lost write access — your mapping is paused.",
+    "heading": "Sync paused — write access removed",
+    "body": "A calendar in one of your mappings lost write access, so Calcloak can no longer create busy blocks there and paused the mapping. Re-grant edit access, then resume.",
+    "cta": "Resume mapping"
+  },
+  "source_permission_lost": {
+    "subject": "A mapping was paused — read access to {calendarName} was denied",
+    "preview": "Read access to {calendarName} was denied — mapping paused.",
+    "heading": "Sync paused — source access denied",
+    "body": "Read access to your source calendar {calendarName} was denied, so Calcloak can no longer read its events and paused the mapping. Re-grant read access, then resume.",
+    "cta": "Resume mapping"
+  },
+  "safety_threshold": {
+    "subject": "A mapping was paused for safety",
+    "preview": "A large batch of deletions paused your mapping for safety.",
+    "heading": "Sync paused for safety",
+    "body": "Calcloak paused a mapping because {deltaDeletes} events were about to be removed at once — usually a sign of an incomplete provider response. Review the changes and resume when you're ready.",
+    "cta": "Review mapping"
+  }
+}

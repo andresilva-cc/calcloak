@@ -1,0 +1,120 @@
+name: CI
+
+# Least-privilege default: jobs that need write access must declare it explicitly.
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+# Cancel superseded runs for the same branch/PR to save runner minutes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci:
+    name: Typecheck, Lint, Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        # actions/checkout v4.3.1
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Setup Node.js
+        # actions/setup-node v4.4.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm run test
+
+      - name: Build web app and website
+        # Exercises the production builds so broken imports/env refs are caught.
+        run: npm run build
+
+  migrations:
+    name: Migration dry-run
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: calcloak_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        # actions/checkout v4.3.1
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Setup Node.js
+        # actions/setup-node v4.4.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check migration files are consistent
+        # Catches conflicting or malformed migration snapshots. It does not detect a
+        # schema.ts change without `npx drizzle-kit generate`; that's on the author.
+        run: npx drizzle-kit check
+        env:
+          DATABASE_URL: postgres://postgres:test@localhost:5432/calcloak_ci
+
+      - name: Apply migrations against ephemeral Postgres
+        run: npx drizzle-kit migrate
+        env:
+          DATABASE_URL: postgres://postgres:test@localhost:5432/calcloak_ci
+
+      - name: Smoke-test schema
+        # Uses the postgres.js driver (already a root dep) — no psql binary needed.
+        # Asserts that the `accounts` table exists (created in migration 0000);
+        # to_regclass returns NULL when the table is absent, causing a non-zero exit.
+        env:
+          DATABASE_URL: postgres://postgres:test@localhost:5432/calcloak_ci
+        run: |
+          node --input-type=module <<'EOF'
+          import postgres from 'postgres';
+          const sql = postgres(process.env.DATABASE_URL, { max: 1 });
+          const [{ oid }] = await sql`SELECT to_regclass('public.accounts') AS oid`;
+          await sql.end();
+          if (oid === null) {
+            console.error('Schema smoke-test FAILED: table "accounts" not found — migrations may not have applied');
+            process.exit(1);
+          }
+          console.log('Schema smoke-test passed: table "accounts" exists (oid=' + oid + ')');
+          EOF
+
+      - name: Database tests (first-user admin, approval gate)
+        run: npm -w @calcloak/api exec -- vitest run src/auth/__tests__/users.db.test.ts
+        env:
+          TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/calcloak_ci

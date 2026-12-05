@@ -1,0 +1,48 @@
+{
+  "name": "@calcloak/shared",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "exports": {
+    "./email": "./src/email/client.ts",
+    "./email/components": "./src/email/components/index.ts",
+    "./schema": "./src/db/schema.ts",
+    "./db": "./src/db/index.ts",
+    "./types": "./src/types/index.ts",
+    "./crypto": "./src/crypto.ts",
+    "./observability/sentry-scrub": "./src/observability/sentry-scrub.ts",
+    "./observability/logger-redact": "./src/observability/logger-redact.ts",
+    "./featureFlags": "./src/featureFlags.ts",
+    "./redis": "./src/redis.ts",
+    "./calendarHelpers": "./src/calendarHelpers.ts",
+    "./observability/webhook-metrics": "./src/observability/webhook-metrics.ts",
+    "./observability/provider-quota": "./src/observability/provider-quota.ts",
+    "./googleTransporter": "./src/googleTransporter.ts",
+    "./errorCode": "./src/errorCode.ts"
+  },
+  "dependencies": {
+    "@react-email/components": "^1.0.12",
+    "@react-email/render": "^2.0.8",
+    "ioredis": "^5.10.1",
+    "pino": "^9.6.0",
+    "resend": "^6.12.4"
+  },
+  "peerDependencies": {
+    "@sentry/core": ">=8.0.0",
+    "gaxios": "^6.7.1",
+    "google-auth-library": "^9.15.1",
+    "react": ">=18.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.1",
+    "react": "^18.3.1"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}

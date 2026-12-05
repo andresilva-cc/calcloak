@@ -1,0 +1,1 @@
+ALTER TABLE "sync_mappings" ADD COLUMN "busy_block_type" text DEFAULT 'default' NOT NULL;

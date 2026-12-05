@@ -1,0 +1,44 @@
+{
+  "layout": {
+    "footer": {
+      "sentBy": "Enviado pelo Calcloak.",
+      "contact": "Dúvidas? Fale com {{supportEmail}}.",
+      "reason": "Você recebeu este e-mail porque uma conta ou sincronização precisa da sua atenção."
+    }
+  },
+  "account_disconnected": {
+    "subject": "Reconecte sua conta {provider} para retomar a sincronização",
+    "preview": "Sua conta {provider} parou de funcionar — reconecte para retomar.",
+    "heading": "Sua conta {provider} precisa ser reconectada",
+    "body": "O Calcloak perdeu o acesso à sua conta {provider} {email} e pausou a sincronização. Reconecte-a para retomar.",
+    "cta": "Reconectar conta"
+  },
+  "access_revoked": {
+    "subject": "Reconecte sua conta {provider} para retomar a sincronização",
+    "preview": "O {provider} revogou o acesso a {email} — reconecte para retomar.",
+    "heading": "O acesso à sua conta {provider} foi revogado",
+    "body": "O {provider} revogou o acesso do Calcloak a {email}, então a sincronização foi pausada. Reconecte a conta para retomar.",
+    "cta": "Reconectar conta"
+  },
+  "permission_lost": {
+    "subject": "Um mapeamento foi pausado — o acesso de escrita foi removido",
+    "preview": "Um calendário perdeu o acesso de escrita — seu mapeamento foi pausado.",
+    "heading": "Sincronização pausada — acesso de escrita removido",
+    "body": "Um calendário de um dos seus mapeamentos perdeu o acesso de escrita, então o Calcloak não consegue mais criar blocos de ocupado lá e pausou o mapeamento. Conceda novamente o acesso de edição e retome.",
+    "cta": "Retomar mapeamento"
+  },
+  "source_permission_lost": {
+    "subject": "Um mapeamento foi pausado — o acesso de leitura a {calendarName} foi negado",
+    "preview": "O acesso de leitura a {calendarName} foi negado — mapeamento pausado.",
+    "heading": "Sincronização pausada — acesso à origem negado",
+    "body": "O acesso de leitura ao seu calendário de origem {calendarName} foi negado, então o Calcloak não consegue mais ler os eventos dele e pausou o mapeamento. Conceda novamente o acesso de leitura e retome.",
+    "cta": "Retomar mapeamento"
+  },
+  "safety_threshold": {
+    "subject": "Um mapeamento foi pausado por segurança",
+    "preview": "Um grande lote de exclusões pausou seu mapeamento por segurança.",
+    "heading": "Sincronização pausada por segurança",
+    "body": "O Calcloak pausou um mapeamento porque {deltaDeletes} eventos estavam prestes a ser removidos de uma vez — geralmente um sinal de resposta incompleta do provedor. Revise as alterações e retome quando estiver tudo certo.",
+    "cta": "Revisar mapeamento"
+  }
+}

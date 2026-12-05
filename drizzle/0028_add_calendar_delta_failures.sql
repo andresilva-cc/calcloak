@@ -1,0 +1,1 @@
+ALTER TABLE "calendars" ADD COLUMN "consecutive_delta_failures" integer DEFAULT 0;

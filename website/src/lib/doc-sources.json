@@ -1,0 +1,14 @@
+[
+  {
+    "slug": "self-hosting",
+    "file": "SELF_HOSTING.md",
+    "navTitle": "Self-hosting",
+    "summary": "Run Calcloak on your laptop, then on a public server: OAuth apps, webhooks, environment variables, Postgres and Redis, deployment, and backups."
+  },
+  {
+    "slug": "how-its-built",
+    "file": "docs/how-its-built.md",
+    "navTitle": "How it’s built",
+    "summary": "Architecture, the sync engine’s trade-offs, the privacy model, and lessons learned."
+  }
+]

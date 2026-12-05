@@ -1,0 +1,37 @@
+{
+  "name": "@calcloak/engine",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sync/queue": "./src/sync/queue.ts",
+    "./sync/cleanup": "./src/sync/cleanup.ts",
+    "./sync/calendarRefresh": "./src/sync/calendarRefresh.ts",
+    "./sync/webhooks": "./src/sync/webhooks.ts",
+    "./db/repository": "./src/db/repository.ts",
+    "./providers/google": "./src/providers/google.ts",
+    "./providers/microsoft": "./src/providers/microsoft.ts",
+    "./auth/tokenManager": "./src/auth/tokenManager.ts"
+  },
+  "dependencies": {
+    "@calcloak/shared": "*",
+    "@react-email/components": "^1.0.12",
+    "@sentry/node": "^9.0.0",
+    "react": "^18.3.1"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file=../../.env src/index.ts",
+    "start": "tsx src/index.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "cleanup": "node --env-file-if-exists=../../.env --import tsx src/cleanup.ts",
+    "cleanup:orphans": "node --env-file-if-exists=../../.env --import tsx src/cleanup-orphans.ts"
+  }
+}

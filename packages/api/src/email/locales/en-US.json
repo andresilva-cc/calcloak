@@ -1,0 +1,36 @@
+{
+  "layout": {
+    "footer": {
+      "sentBy": "Sent by Calcloak.",
+      "contact": "Questions? Contact {{supportEmail}}."
+    }
+  },
+  "magic_link": {
+    "subject": "Your Calcloak sign-in link",
+    "preview": "Sign in to Calcloak — this link expires in 15 minutes.",
+    "heading": "Sign in to Calcloak",
+    "body": "Someone requested a sign-in link for your Calcloak account. Use the button or code below to sign in. Both expire in 15 minutes. If you didn't request this, you can ignore this email — no one can sign in without it.",
+    "cta": "Sign in to Calcloak",
+    "otpLabel": "Or enter this 6-digit code on the sign-in page:",
+    "urlFallback": "If the button doesn't work, copy and paste this link into your browser:",
+    "footerReason": "You received this because someone requested a sign-in link for your Calcloak account."
+  },
+  "welcome": {
+    "subject": "Welcome to Calcloak",
+    "preview": "Your account is ready — connect a calendar to start.",
+    "heading": "Welcome to Calcloak",
+    "body": "Your account is ready. Calcloak syncs your personal events into your work calendar as opaque busy blocks — colleagues see you're unavailable, never why.",
+    "cta": "Open Calcloak",
+    "secondary": "To get started, connect a calendar and choose what to sync.",
+    "footerReason": "You received this because you created a Calcloak account."
+  },
+  "approval": {
+    "subject": "You're in — welcome to Calcloak",
+    "preview": "Your account was approved — sign in to start syncing.",
+    "heading": "You're in!",
+    "body": "Your account was approved. Sign in to connect your calendars and start syncing.",
+    "cta": "Sign in to Calcloak",
+    "secondary": "Questions? Contact the person who runs this Calcloak instance.",
+    "footerReason": "You received this because your Calcloak access was approved."
+  }
+}
