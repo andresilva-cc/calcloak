@@ -231,9 +231,16 @@ VITE_API_BASE_URL=https://api.example.com npm -w @calcloak/web run build
 # upload packages/web/dist/
 ```
 
-Serve `index.html` for unknown paths (SPA fallback). For Vercel, `packages/web/vercel.json` already does this and sets security headers. Edit its `connect-src` and `/api` rewrite to point at your API host. Set `WEB_BASE_URL` on the API to the web app’s URL.
+Serve `index.html` for unknown paths (SPA fallback). The build writes the Content-Security-Policy into `index.html` and allows the API origin from `VITE_API_BASE_URL`, so no host config needs editing. For Vercel, `packages/web/vercel.json` already sets up the fallback and the remaining security headers. Set `WEB_BASE_URL` on the API to the web app’s URL.
 
-**Cookies across domains:** the session cookie is `SameSite=Strict`, so the web app and the API must share a registrable domain (e.g. `app.example.com` and `api.example.com`). If they can’t, proxy `/api/*` from the web host to the API (the Vercel rewrite does this) and set `VITE_API_BASE_URL=/api`.
+**Cookies across domains:** the session cookie is `SameSite=Strict`, so the web app and the API must share a registrable domain (e.g. `app.example.com` and `api.example.com`). If they can’t, proxy `/api/*` from the web host to the API and build with `VITE_API_BASE_URL=/api`. On Vercel, add this rewrite before the SPA fallback in `vercel.json`:
+
+```json
+{
+  "source": "/api/v1/:path*",
+  "destination": "https://api.example.com/v1/:path*"
+}
+```
 
 **Client IPs:** per-IP rate limits (including sign-in) read the client IP from `X-Forwarded-For`, assuming exactly one reverse proxy that appends to it (Railway’s edge, Caddy, or nginx with `$proxy_add_x_forwarded_for`). With no proxy in front of the API, set `TRUSTED_PROXY_COUNT=0`. With two proxies that each append, such as a CDN in front of nginx, set it to `2`. A wrong value makes rate limits key on the wrong address.
 

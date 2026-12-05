@@ -4,8 +4,26 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { defineConfig, loadEnv } from 'vite';
+import type { Plugin } from 'vite';
+
+import { buildContentSecurityPolicy } from './src/lib/csp';
 
 const ENV_DIR = fileURLToPath(new URL('../..', import.meta.url));
+
+// Built from VITE_API_BASE_URL so hosts need no hand-edited CSP. Build only: the dev server needs inline HMR code.
+function cspMetaTag(apiBaseUrl: string | undefined): Plugin {
+  return {
+    name: 'calcloak-csp-meta',
+    apply: 'build',
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: { 'http-equiv': 'Content-Security-Policy', 'content': buildContentSecurityPolicy(apiBaseUrl) },
+        injectTo: 'head-prepend',
+      },
+    ],
+  };
+}
 
 export default defineConfig(({ mode }) => {
   // Build-time settings from the repo-root .env (shared with the API and engine) or the real environment.
@@ -57,6 +75,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       tailwindcss(),
       react(),
+      cspMetaTag(env['VITE_API_BASE_URL']),
       // Only upload source maps when the Sentry upload env vars are present.
       ...(hasSentryToken
         ? [
