@@ -43,7 +43,7 @@
     "ioredis": "^5.10.1",
     "pino": "^9.6.0",
     "postgres": "^3.4.8",
-    "zod": "^3.24.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@commitlint/cli": "^20.5.0",
