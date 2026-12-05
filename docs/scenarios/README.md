@@ -172,7 +172,7 @@ Covers: event-destination **D.84** and the general risk of a source-side mass de
 - On resume, a one-shot override lets the next cycle replay and apply the same changes.
 - The window-refresh reconciliation (which deletes links for source events that no longer appear) has its own gate: it skips all deletes if the provider returned no events while links exist, or if deletes would remove **≥ 80 %** of in-window links. The skip is logged and alerted; the mapping is not paused.
 - Mapping cleanup (Q7) does not go through either gate.
-- Mass creates are bounded separately: at most 50 new blocks per mapping per cycle.
+- Mass creates are bounded separately: at most 50 new blocks per mapping per incremental cycle. Full-window scans (new mapping, Reset, expired token) may create one block per fetched source event.
 
 ## Notes
 

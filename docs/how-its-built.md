@@ -127,7 +127,7 @@ The worst failure a calendar sync can have is to delete a lot of legitimate bloc
 
 **Reconciliation gate (window refresh).** The full-window scan deletes links whose source events no longer appear. It skips _all_ such deletes if the provider returned zero events while links exist, or if the candidates are **≥ 80 %** of the in-window links. The skip is logged and alerted.
 
-**Mass-create breaker.** A single mapping may create at most 50 busy blocks per cycle (`max_events_per_cycle`). When the limit is hit, the mapping’s cycle stops without advancing its token. The next cycle carries on, and already-linked events are skipped. This bounds the damage of any bug that would otherwise flood a calendar.
+**Mass-create breaker.** On an incremental sync, a single mapping may create at most 50 busy blocks per direction per cycle (`max_events_per_cycle`). When the limit is hit, the mapping’s cycle stops without advancing its token, and sync history records it as `circuit_breaker`. The next cycle carries on, and already-linked events are skipped. This bounds the damage of any bug that would otherwise flood a calendar. A full-window scan (new mapping, Reset, expired token, window refresh) creates at most one block per source event it fetched, so there the limit rises to the number of events fetched: a calendar with hundreds of events rebuilds in one cycle, and the breaker only fires if creates outnumber fetched events.
 
 ### Per-user locks and job semantics
 

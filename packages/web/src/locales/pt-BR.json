@@ -554,7 +554,8 @@
     "provider_unreachable": "Provedor de calendário indisponível — nova tentativa automática.",
     "provider_error": "Erro no provedor de calendário — nova tentativa automática.",
     "unknown_error": "Falha na sincronização — nova tentativa automática.",
-    "cleanup_partial_failure": "Alguns blocos de ocupado não puderam ser removidos."
+    "cleanup_partial_failure": "Alguns blocos de ocupado não puderam ser removidos.",
+    "circuit_breaker": "Interrompido por um limite de segurança (muitos blocos de ocupado de uma vez) — continua na próxima sincronização."
   },
   "errors": {
     "not_found": "Página não encontrada.",

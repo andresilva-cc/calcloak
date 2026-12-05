@@ -1,3 +1,5 @@
+import { CircuitBreakerError } from './errors.js';
+
 /**
  * Structured error code constants for sync failures.
  *
@@ -12,7 +14,8 @@ export type SyncErrorCode =
   | 'provider_unreachable'
   | 'provider_error'
   | 'unknown_error'
-  | 'cleanup_partial_failure';
+  | 'cleanup_partial_failure'
+  | 'circuit_breaker';
 
 const NETWORK_ERROR_CODES = new Set(['ETIMEDOUT', 'ECONNREFUSED', 'ENOTFOUND', 'ECONNRESET', 'EAI_AGAIN']);
 
@@ -26,6 +29,10 @@ const NETWORK_ERROR_CODES = new Set(['ETIMEDOUT', 'ECONNREFUSED', 'ENOTFOUND', '
 export function classifyError(err: unknown): SyncErrorCode {
   if (!(err instanceof Error)) {
     return 'unknown_error';
+  }
+
+  if (err instanceof CircuitBreakerError) {
+    return 'circuit_breaker';
   }
 
   const asRecord = err as unknown as Record<string, unknown>;

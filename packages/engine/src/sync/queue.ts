@@ -126,6 +126,11 @@ const CLEANUP_JOB_OPTIONS = {
   backoff: { type: 'exponential', delay: 5_000 },
 } as const;
 
+// Not a fixed jobId: BullMQ drops any add whose jobId is still retained, even after it finished.
+function dedupWhileInFlight(id: string): { deduplication: { id: string } } {
+  return { deduplication: { id } };
+}
+
 // Sync jobs must NOT auto-retry — the scheduler naturally retries on the next poll cycle.
 // Auto-retry would cause duplicate concurrent syncs for the same user.
 const SYNC_JOB_OPTIONS = {
@@ -356,10 +361,7 @@ export async function enqueueCleanupMapping(
   syncMappingId: string,
   userId: string,
 ): Promise<void> {
-  // Deterministic jobId dedups duplicate submits. Re-submitting the same id within the
-  // removeOnComplete window (CLEANUP_RETENTION_DAYS / 30 days) is silently dropped — safe
-  // because the mapping is hard-deleted on cleanup completion and its id is never reused.
-  await queue.add('cleanup-mapping', { syncMappingId, userId }, { jobId: `cleanup-mapping-${syncMappingId}` });
+  await queue.add('cleanup-mapping', { syncMappingId, userId }, dedupWhileInFlight(`cleanup-mapping-${syncMappingId}`));
 }
 
 export function _resetCleanupMappingQueue(): void {
@@ -379,11 +381,7 @@ export async function enqueueResetMapping(
   syncMappingId: string,
   userId: string,
 ): Promise<void> {
-  // Deterministic jobId deduplicates duplicate submits within the retention window.
-  // Unlike cleanup, the mapping is NOT deleted after reset — so a second reset on the
-  // same mapping is theoretically valid. However, dedup is still correct: if a reset
-  // job is already pending/active, a second one would race and is redundant.
-  await queue.add('reset-mapping', { syncMappingId, userId }, { jobId: `reset-mapping-${syncMappingId}` });
+  await queue.add('reset-mapping', { syncMappingId, userId }, dedupWhileInFlight(`reset-mapping-${syncMappingId}`));
 }
 
 export function _resetResetMappingQueue(): void {
@@ -411,11 +409,8 @@ export async function enqueueRepointMapping(
     newBidirectional: boolean;
   },
 ): Promise<void> {
-  // Full-ID jobId dedup: prevents a duplicate submit for the exact same triple within the
-  // BullMQ retention window, while still allowing a later repoint with different calendars
-  // to enqueue a new job. UUIDs are ~36 chars each; total ~120 chars — well within limits.
-  const jobId = `repoint-${params.syncMappingId}-${params.newSourceCalendarId}-${params.newDestinationCalendarId}-${String(params.newBidirectional)}`;
-  await queue.add('repoint-mapping', params, { jobId });
+  const dedupId = `repoint-${params.syncMappingId}-${params.newSourceCalendarId}-${params.newDestinationCalendarId}-${String(params.newBidirectional)}`;
+  await queue.add('repoint-mapping', params, dedupWhileInFlight(dedupId));
 }
 
 export function _resetRepointMappingQueue(): void {
@@ -435,10 +430,7 @@ export async function enqueueCleanupAccount(
   accountId: string,
   userId: string,
 ): Promise<void> {
-  // Deterministic jobId dedups duplicate submits. Re-submitting the same id within the
-  // removeOnComplete window (CLEANUP_RETENTION_DAYS / 30 days) is silently dropped — safe
-  // because the account is hard-deleted on cleanup completion and its id is never reused.
-  await queue.add('cleanup-account', { accountId, userId }, { jobId: `cleanup-account-${accountId}` });
+  await queue.add('cleanup-account', { accountId, userId }, dedupWhileInFlight(`cleanup-account-${accountId}`));
 }
 
 export function _resetCleanupAccountQueue(): void {

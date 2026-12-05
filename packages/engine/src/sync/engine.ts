@@ -142,7 +142,7 @@ async function handleCreateEvent(
   destProvider: CalendarProvider,
   repo: ReturnType<typeof createRepository>,
   result: SyncResult,
-  config: SyncConfig,
+  createLimit: number,
   direction: string,
   busyBlockType: BusyBlockType = 'default',
 ): Promise<void> {
@@ -172,13 +172,18 @@ async function handleCreateEvent(
 
   result.created++;
 
-  if (result.created >= config.max_events_per_cycle) {
+  if (result.created >= createLimit) {
     logger.error(
-      { mappingId, created: result.created, max: config.max_events_per_cycle },
+      { mappingId, created: result.created, max: createLimit },
       'Circuit breaker tripped: too many events created in a single cycle',
     );
     throw new CircuitBreakerError(mappingId, result.created);
   }
+}
+
+// Initial scans create at most one block per fetched event, so only exceeding that count is runaway.
+function initialSyncCreateLimit(config: SyncConfig, createdBefore: number, fetched: number): number {
+  return createdBefore + Math.max(config.max_events_per_cycle, fetched + 1);
 }
 
 async function handleDeleteEvent(
@@ -364,7 +369,7 @@ export async function reconcileInstances(
         result.skipped++;
         continue;
       }
-      await handleCreateEvent(instance, mappingId, destCalendarExternalId, destProvider, repo, result, config, direction, busyBlockType);
+      await handleCreateEvent(instance, mappingId, destCalendarExternalId, destProvider, repo, result, config.max_events_per_cycle, direction, busyBlockType);
     }
   }
 
@@ -488,6 +493,7 @@ async function processInitialSyncEvents(
   repo: ReturnType<typeof createRepository>,
   result: SyncResult,
   config: SyncConfig,
+  createLimit: number,
   direction: string,
   existingManagedBySourceId: Map<string, CalendarEvent>,
   existingManagedById: Map<string, CalendarEvent>,
@@ -686,7 +692,7 @@ async function processInitialSyncEvents(
         result.reused++;
         continue;
       }
-      await handleCreateEvent(event, mappingId, destCalendarExternalId, destProvider, repo, result, config, direction, busyBlockType);
+      await handleCreateEvent(event, mappingId, destCalendarExternalId, destProvider, repo, result, createLimit, direction, busyBlockType);
     }
     catch (err) {
       if (err instanceof CircuitBreakerError) {
@@ -775,6 +781,8 @@ export async function runInitialSync(
   // Seed from the caller's saved page cursor (subscribed-poll resume path).
   let pageToken: string | undefined = options?.initialPageToken ?? undefined;
   let nextSyncToken: string | null = null;
+  const createdBefore = result.created;
+  let fetched = 0;
 
   do {
     const listResult = await readProvider.listEvents({
@@ -805,6 +813,7 @@ export async function runInitialSync(
     const pageSrcLinkMap = new Map<string, EventLink>(pageSrcLinks.map(l => [l.sourceEventId, l]));
     const pageDestLinkSet = new Set<string>(pageDestLinks.map(l => l.destinationEventId));
 
+    fetched += listResult.events.length;
     await processInitialSyncEvents(
       listResult.events,
       mapping.id,
@@ -813,6 +822,7 @@ export async function runInitialSync(
       repo,
       result,
       config,
+      initialSyncCreateLimit(config, createdBefore, fetched),
       direction,
       existingManagedBySourceId,
       existingManagedById,
@@ -1004,6 +1014,8 @@ export async function runDirectionalSync(
 
     let pageToken: string | undefined;
     let nextSyncToken: string | null = null;
+    const createdBefore = result.created;
+    let fetched = 0;
 
     do {
       const listResult = await srcProvider.listEvents({
@@ -1025,6 +1037,7 @@ export async function runDirectionalSync(
       const pageSrcLinkMap = new Map<string, EventLink>(pageSrcLinks.map(l => [l.sourceEventId, l]));
       const pageDestLinkSet = new Set<string>(pageDestLinks.map(l => l.destinationEventId));
 
+      fetched += listResult.events.length;
       await processInitialSyncEvents(
         listResult.events,
         mappingId,
@@ -1033,6 +1046,7 @@ export async function runDirectionalSync(
         repo,
         result,
         config,
+        initialSyncCreateLimit(config, createdBefore, fetched),
         direction,
         existingManagedBySourceId,
         existingManagedById,
@@ -1302,7 +1316,7 @@ export async function runDirectionalSync(
       }
 
       // Create path: new event
-      await handleCreateEvent(event, mappingId, destCalendar.externalId, destProvider, repo, result, config, direction, busyBlockType);
+      await handleCreateEvent(event, mappingId, destCalendar.externalId, destProvider, repo, result, config.max_events_per_cycle, direction, busyBlockType);
     }
     catch (err) {
       if (err instanceof CircuitBreakerError) {

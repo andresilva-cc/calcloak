@@ -315,6 +315,8 @@ Engine-internal types (`CalendarProvider`, `CalendarEvent`) and Drizzle row type
 | `cleanup-sync-history`, `cleanup-notifications`, `cleanup-audit-events` | daily                                                                                      | Retention pruning                                                    |
 | `needs-reauth-gauge`                                                    | periodic                                                                                   | Metric of accounts waiting for reconnection                          |
 
+`cleanup-mapping`, `cleanup-account`, `reset-mapping` and `repoint-mapping` collapse duplicate requests only while a job is waiting or running (BullMQ deduplication, not a fixed job ID), so a second Reset after the first finishes runs again.
+
 Sync jobs run with `attempts: 1`: an automatic retry would race the next poll, and the schedule already retries. A per-user Redis lock (`lock:sync-cycle:<userId>`, 5-minute TTL, compare-and-delete release) makes `SYNC_WORKER_CONCURRENCY` (default 10) safe: workers run different users in parallel, never the same user twice.
 
 ### The sync cycle
@@ -561,7 +563,7 @@ Notification `title`, `description` and `actionLabel` are keys under `notificati
 
 | Risk                                                   | Impact                                                     | Mitigation                                                                                                                                                                                        |
 | ------------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sync loop                                              | Floods calendars, burns quota                              | Link-backed loop check in every direction; mass-create breaker (50 blocks per mapping per cycle)                                                                                                  |
+| Sync loop                                              | Floods calendars, burns quota                              | Link-backed loop check in every direction; mass-create breaker (50 blocks per mapping per incremental cycle; full-window scans are capped at the number of source events fetched)                 |
 | Mass deletion from a bad provider response             | Legitimate blocks removed; user appears free               | Bulk-delete gate (≥ 50 and ≥ 40 % of links pauses the mapping); reconciliation gate (skip if ≥ 80 % or zero events returned); see [how-its-built.md](./how-its-built.md#delete-safety-thresholds) |
 | Token revocation or expiry                             | Sync silently stops                                        | Proactive refresh; terminal errors mark the account `needs_reauth` and notify the user; transient errors don't                                                                                    |
 | Refresh-token rotation races                           | User loses the connection                                  | Per-account refresh lock, monotone conditional token writes, transient/terminal error split                                                                                                       |

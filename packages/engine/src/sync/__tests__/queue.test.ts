@@ -714,176 +714,97 @@ describe('enqueueWebhookSubscribe', () => {
   });
 });
 
-// WB6 regression: enqueueCleanupMapping and enqueueCleanupAccount must set jobId to dedup concurrent enqueues
-describe('enqueueCleanupMapping', () => {
+// Repeat requests for the same mapping/account must not be swallowed by a retained finished job.
+// Simple-mode BullMQ deduplication (no ttl) collapses submits only while a job is in flight.
+type DedupOpts = { jobId?: string; deduplication?: { id: string; ttl?: number } };
+
+const inFlightDedupCases = [
+  {
+    name: 'enqueueCleanupMapping',
+    jobName: 'cleanup-mapping',
+    dedupId: 'cleanup-mapping-target-1',
+    enqueue: async (q: unknown, userId: string) => {
+      const { enqueueCleanupMapping } = await import('../queue.js');
+      await enqueueCleanupMapping(q as never, 'target-1', userId);
+    },
+  },
+  {
+    name: 'enqueueResetMapping',
+    jobName: 'reset-mapping',
+    dedupId: 'reset-mapping-target-1',
+    enqueue: async (q: unknown, userId: string) => {
+      const { enqueueResetMapping } = await import('../queue.js');
+      await enqueueResetMapping(q as never, 'target-1', userId);
+    },
+  },
+  {
+    name: 'enqueueCleanupAccount',
+    jobName: 'cleanup-account',
+    dedupId: 'cleanup-account-target-1',
+    enqueue: async (q: unknown, userId: string) => {
+      const { enqueueCleanupAccount } = await import('../queue.js');
+      await enqueueCleanupAccount(q as never, 'target-1', userId);
+    },
+  },
+  {
+    name: 'enqueueRepointMapping',
+    jobName: 'repoint-mapping',
+    dedupId: 'repoint-target-1-src-2-dst-2-true',
+    enqueue: async (q: unknown, userId: string) => {
+      const { enqueueRepointMapping } = await import('../queue.js');
+      await enqueueRepointMapping(q as never, {
+        syncMappingId: 'target-1',
+        userId,
+        oldSourceCalendarId: 'src-1',
+        oldDestinationCalendarId: 'dst-1',
+        oldBidirectional: false,
+        newSourceCalendarId: 'src-2',
+        newDestinationCalendarId: 'dst-2',
+        newBidirectional: true,
+      });
+    },
+  },
+] as const;
+
+describe.each(inFlightDedupCases)('$name — dedup only while in flight', ({ jobName, dedupId, enqueue }) => {
   const mockAdd = vi.fn().mockResolvedValue(undefined);
-  let queue: Queue<{ syncMappingId: string; userId: string }>;
+  const queue = { add: mockAdd };
 
   beforeEach(() => {
     vi.clearAllMocks();
-    queue = { add: mockAdd } as unknown as Queue<{ syncMappingId: string; userId: string }>;
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('calls queue.add with job name cleanup-mapping and the correct payload', async () => {
-    const { enqueueCleanupMapping } = await import('../queue.js');
-
-    await enqueueCleanupMapping(queue as never, 'mapping-abc', 'user-1');
+  it('adds a job with the expected name', async () => {
+    await enqueue(queue, 'user-1');
 
     expect(mockAdd).toHaveBeenCalledOnce();
-    const [jobName, data] = (mockAdd.mock.calls as unknown as [string, { syncMappingId: string; userId: string }][])[0] ?? [];
-    expect(jobName).toBe('cleanup-mapping');
-    expect(data?.syncMappingId).toBe('mapping-abc');
-    expect(data?.userId).toBe('user-1');
+    expect((mockAdd.mock.calls as unknown as [string][])[0]?.[0]).toBe(jobName);
   });
 
-  it('sets jobId to cleanup-mapping-<syncMappingId> for BullMQ dedup (WB6)', async () => {
-    const { enqueueCleanupMapping } = await import('../queue.js');
+  it('uses a deterministic deduplication id with no ttl and no fixed jobId', async () => {
+    await enqueue(queue, 'user-1');
 
-    await enqueueCleanupMapping(queue as never, 'mapping-xyz', 'user-1');
-
-    const opts = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[0]?.[2];
-    expect(opts?.jobId).toBe('cleanup-mapping-mapping-xyz');
+    const opts = (mockAdd.mock.calls as unknown as [string, unknown, DedupOpts][])[0]?.[2];
+    // A fixed jobId would silently drop repeats for the whole completed/failed retention window.
+    expect(opts?.jobId).toBeUndefined();
+    expect(opts?.deduplication).toEqual({ id: dedupId });
+    expect(opts?.deduplication?.ttl).toBeUndefined();
   });
 
-  it('two enqueues for the same mapping use the same jobId (dedup key)', async () => {
-    const { enqueueCleanupMapping } = await import('../queue.js');
+  it('two enqueues for the same target share the dedup id (double-click collapses)', async () => {
+    await enqueue(queue, 'user-1');
+    await enqueue(queue, 'user-2');
 
-    await enqueueCleanupMapping(queue as never, 'mapping-same', 'user-1');
-    await enqueueCleanupMapping(queue as never, 'mapping-same', 'user-2');
-
-    const opts1 = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[0]?.[2];
-    const opts2 = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[1]?.[2];
-    expect(opts1?.jobId).toBe(opts2?.jobId);
-    expect(opts1?.jobId).toBe('cleanup-mapping-mapping-same');
+    const calls = mockAdd.mock.calls as unknown as [string, unknown, DedupOpts][];
+    expect(calls[0]?.[2].deduplication?.id).toBe(calls[1]?.[2].deduplication?.id);
   });
 
-  // Regression: jobId must not contain ':' (BullMQ rejects colon in custom job IDs)
-  it('jobId does not contain a colon (regression)', async () => {
-    const { enqueueCleanupMapping } = await import('../queue.js');
+  // Regression: BullMQ rejects ':' in custom ids
+  it('dedup id does not contain a colon', async () => {
+    await enqueue(queue, 'user-1');
 
-    await enqueueCleanupMapping(queue as never, 'mapping-abc', 'user-1');
-
-    const opts = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[0]?.[2];
-    expect(opts?.jobId).not.toContain(':');
-  });
-});
-
-describe('enqueueCleanupAccount', () => {
-  const mockAdd = vi.fn().mockResolvedValue(undefined);
-  let queue: Queue<{ accountId: string; userId: string }>;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    queue = { add: mockAdd } as unknown as Queue<{ accountId: string; userId: string }>;
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('calls queue.add with job name cleanup-account and the correct payload', async () => {
-    const { enqueueCleanupAccount } = await import('../queue.js');
-
-    await enqueueCleanupAccount(queue as never, 'account-abc', 'user-1');
-
-    expect(mockAdd).toHaveBeenCalledOnce();
-    const [jobName, data] = (mockAdd.mock.calls as unknown as [string, { accountId: string; userId: string }][])[0] ?? [];
-    expect(jobName).toBe('cleanup-account');
-    expect(data?.accountId).toBe('account-abc');
-    expect(data?.userId).toBe('user-1');
-  });
-
-  it('sets jobId to cleanup-account-<accountId> for BullMQ dedup (WB6)', async () => {
-    const { enqueueCleanupAccount } = await import('../queue.js');
-
-    await enqueueCleanupAccount(queue as never, 'account-xyz', 'user-1');
-
-    const opts = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[0]?.[2];
-    expect(opts?.jobId).toBe('cleanup-account-account-xyz');
-  });
-
-  it('two enqueues for the same account use the same jobId (dedup key)', async () => {
-    const { enqueueCleanupAccount } = await import('../queue.js');
-
-    await enqueueCleanupAccount(queue as never, 'account-same', 'user-1');
-    await enqueueCleanupAccount(queue as never, 'account-same', 'user-2');
-
-    const opts1 = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[0]?.[2];
-    const opts2 = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[1]?.[2];
-    expect(opts1?.jobId).toBe(opts2?.jobId);
-    expect(opts1?.jobId).toBe('cleanup-account-account-same');
-  });
-
-  // Regression: jobId must not contain ':' (BullMQ rejects colon in custom job IDs)
-  it('jobId does not contain a colon (regression)', async () => {
-    const { enqueueCleanupAccount } = await import('../queue.js');
-
-    await enqueueCleanupAccount(queue as never, 'account-abc', 'user-1');
-
-    const opts = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[0]?.[2];
-    expect(opts?.jobId).not.toContain(':');
-  });
-});
-
-// Regression: enqueueResetMapping must use hyphen jobId separators
-describe('enqueueResetMapping', () => {
-  const mockAdd = vi.fn().mockResolvedValue(undefined);
-  let queue: Queue<{ syncMappingId: string; userId: string }>;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    queue = { add: mockAdd } as unknown as Queue<{ syncMappingId: string; userId: string }>;
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('calls queue.add with job name reset-mapping and the correct payload', async () => {
-    const { enqueueResetMapping } = await import('../queue.js');
-
-    await enqueueResetMapping(queue as never, 'mapping-abc', 'user-1');
-
-    expect(mockAdd).toHaveBeenCalledOnce();
-    const [jobName, data] = (mockAdd.mock.calls as unknown as [string, { syncMappingId: string; userId: string }][])[0] ?? [];
-    expect(jobName).toBe('reset-mapping');
-    expect(data?.syncMappingId).toBe('mapping-abc');
-    expect(data?.userId).toBe('user-1');
-  });
-
-  it('sets jobId to reset-mapping-<syncMappingId> for BullMQ dedup', async () => {
-    const { enqueueResetMapping } = await import('../queue.js');
-
-    await enqueueResetMapping(queue as never, 'mapping-xyz', 'user-1');
-
-    const opts = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[0]?.[2];
-    expect(opts?.jobId).toBe('reset-mapping-mapping-xyz');
-  });
-
-  it('two enqueues for the same mapping use the same jobId (dedup key)', async () => {
-    const { enqueueResetMapping } = await import('../queue.js');
-
-    await enqueueResetMapping(queue as never, 'mapping-same', 'user-1');
-    await enqueueResetMapping(queue as never, 'mapping-same', 'user-2');
-
-    const opts1 = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[0]?.[2];
-    const opts2 = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[1]?.[2];
-    expect(opts1?.jobId).toBe(opts2?.jobId);
-    expect(opts1?.jobId).toBe('reset-mapping-mapping-same');
-  });
-
-  // Regression: jobId must not contain ':' (BullMQ rejects colon in custom job IDs)
-  it('jobId does not contain a colon (regression)', async () => {
-    const { enqueueResetMapping } = await import('../queue.js');
-
-    await enqueueResetMapping(queue as never, 'mapping-abc', 'user-1');
-
-    const opts = (mockAdd.mock.calls as unknown as [string, unknown, { jobId?: string }][])[0]?.[2];
-    expect(opts?.jobId).not.toContain(':');
+    const opts = (mockAdd.mock.calls as unknown as [string, unknown, DedupOpts][])[0]?.[2];
+    expect(opts?.deduplication?.id).not.toContain(':');
   });
 });
 

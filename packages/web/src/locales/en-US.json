@@ -554,7 +554,8 @@
     "provider_unreachable": "Calendar provider unreachable — will retry automatically.",
     "provider_error": "Calendar provider error — will retry automatically.",
     "unknown_error": "Sync failed — will retry automatically.",
-    "cleanup_partial_failure": "Some busy blocks could not be removed."
+    "cleanup_partial_failure": "Some busy blocks could not be removed.",
+    "circuit_breaker": "Stopped by a safety limit (too many busy blocks at once) — will continue on the next sync."
   },
   "errors": {
     "not_found": "Page not found.",

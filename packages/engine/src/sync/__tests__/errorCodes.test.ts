@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { classifyError } from '../errorCodes.js';
+import { CircuitBreakerError } from '../errors.js';
 
 describe('classifyError', () => {
+  it('returns circuit_breaker for CircuitBreakerError', () => {
+    expect(classifyError(new CircuitBreakerError('mapping-1', 50))).toBe('circuit_breaker');
+  });
+
   describe('auth_expired', () => {
     it('returns auth_expired for HTTP 401 status', () => {
       const err = Object.assign(new Error('Unauthorized'), { status: 401 });

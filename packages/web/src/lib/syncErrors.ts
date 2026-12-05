@@ -7,4 +7,5 @@ export const SYNC_ERROR_KEY_MAP: Record<string, string> = {
   provider_error: 'sync_errors.provider_error',
   unknown_error: 'sync_errors.unknown_error',
   cleanup_partial_failure: 'sync_errors.cleanup_partial_failure',
+  circuit_breaker: 'sync_errors.circuit_breaker',
 };
