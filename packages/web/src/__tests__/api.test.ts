@@ -323,3 +323,76 @@ describe('api — refresh token malformed-success handling', () => {
     expect(vi.mocked(Sentry.captureException)).not.toHaveBeenCalled();
   });
 });
+
+describe('api — transient refresh failures keep the session', () => {
+  const mockFetch = vi.fn();
+
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.test');
+    vi.stubGlobal('fetch', mockFetch);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    mockFetch.mockReset();
+  });
+
+  async function setup(refreshResponse: () => Promise<unknown>) {
+    const { api, setAuthRef, _resetRefreshPromise, ApiError } = await import('../api.js');
+    _resetRefreshPromise();
+    const logoutMock = vi.fn();
+    const windowStub = { location: { href: '' } };
+    vi.stubGlobal('window', windowStub);
+    setAuthRef({
+      getToken: () => 'expired-token',
+      login: vi.fn(),
+      logout: logoutMock,
+      refetchMe: vi.fn().mockResolvedValue(undefined),
+    });
+    mockFetch.mockImplementation((url: string) => {
+      if (String(url).includes('/v1/auth/refresh')) {
+        return refreshResponse();
+      }
+      return Promise.resolve({
+        ok: false,
+        status: 401,
+        statusText: 'Unauthorized',
+        headers: { get: () => null },
+        json: () => Promise.resolve({ error: { message: 'Unauthorized' } }),
+      });
+    });
+    return { api, ApiError, logoutMock, windowStub };
+  }
+
+  it.each([
+    [429, 'RATE_LIMITED'],
+    [503, 'SERVICE_UNAVAILABLE'],
+  ])('refresh %i surfaces an ApiError and does not log out', async (status, code) => {
+    const { api, ApiError, logoutMock, windowStub } = await setup(() => Promise.resolve({
+      ok: false,
+      status,
+      statusText: 'Error',
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ error: { code, message: 'Too many requests', status } }),
+    }));
+
+    const err = await api.get('/things/1').catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as InstanceType<typeof ApiError>).status).toBe(status);
+    expect((err as InstanceType<typeof ApiError>).code).toBe(code);
+    expect(logoutMock).not.toHaveBeenCalled();
+    expect(windowStub.location.href).toBe('');
+  });
+
+  it('refresh network error does not log out', async () => {
+    const { api, logoutMock, windowStub } = await setup(() => Promise.reject(new TypeError('Failed to fetch')));
+
+    await expect(api.get('/things/1')).rejects.toThrow('Failed to fetch');
+
+    expect(logoutMock).not.toHaveBeenCalled();
+    expect(windowStub.location.href).toBe('');
+  });
+});

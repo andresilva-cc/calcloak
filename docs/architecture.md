@@ -218,7 +218,8 @@ Standalone tables: `invite_codes`, `audit_events` (user ID set to null when a us
   ```
 
 - **Rate limits** (all Redis-backed, so they hold across API instances):
-  - Global: 60 requests/minute, keyed by user ID when authenticated, otherwise by client IP. Returns `429` with `Retry-After`.
+  - Global: 300 requests/minute per user for requests with a valid access token (verified in the limiter, since it runs before route auth), otherwise 60 requests/minute per client IP. Returns `429` with `Retry-After`.
+  - Auth (`/v1/auth/*`): its own 60 requests/minute per client IP, so app traffic can't use up the allowance for refresh or sign-in.
   - Webhooks: exempt from the global limiter; 500 requests/minute per IP instead. Fails open, because dropping provider notifications is worse than a brief limiter lapse.
   - Sign-in: separate per-email and per-IP throttles on magic-link requests and code attempts, which fail closed.
 - **Body limit:** 1 MB.

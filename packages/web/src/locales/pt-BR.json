@@ -563,6 +563,7 @@
     "go_home": "Ir para o início",
     "something_went_wrong": "Algo deu errado",
     "try_again_later": "Tente atualizar a página. Se o problema continuar, saia e entre novamente.",
+    "session_restore_failed": "Não conseguimos falar com o Calcloak para restaurar sua sessão. Você continua conectado; tente novamente em instantes.",
     "unauthorized": "Você precisa estar autenticado para ver esta página.",
     "generic": "Ocorreu um erro inesperado. Tente novamente.",
     "retry": "Tentar novamente",

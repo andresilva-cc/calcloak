@@ -563,6 +563,7 @@
     "go_home": "Go home",
     "something_went_wrong": "Something went wrong",
     "try_again_later": "Try refreshing the page. If the problem continues, sign out and back in.",
+    "session_restore_failed": "We couldn't reach Calcloak to restore your session. You're still signed in, so try again in a moment.",
     "unauthorized": "You must be signed in to view this page.",
     "generic": "An unexpected error occurred. Please try again.",
     "retry": "Retry",

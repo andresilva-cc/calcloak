@@ -35,48 +35,79 @@ function getBaseUrl(): string {
   return apiBaseUrl;
 }
 
+// Only 401 means the refresh cookie is invalid or expired; 429, 5xx and network errors are transient.
+type RefreshResult
+  = | { kind: 'ok'; accessToken: string }
+    | { kind: 'rejected' }
+    | { kind: 'transient'; status: number; code?: string; message: string };
+
+async function readErrorBody(res: Response): Promise<{ message: string; code?: string }> {
+  try {
+    const body = (await res.json()) as { error?: { message?: string; code?: string } };
+    return { message: body.error?.message ?? res.statusText, code: body.error?.code };
+  }
+  catch {
+    return { message: res.statusText };
+  }
+}
+
+async function refreshSession(): Promise<RefreshResult> {
+  let res: Response;
+  try {
+    res = await fetch(`${getBaseUrl()}/v1/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+  }
+  catch (err) {
+    return { kind: 'transient', status: 0, message: err instanceof Error ? err.message : 'Network error' };
+  }
+
+  if (res.status === 401) {
+    return { kind: 'rejected' };
+  }
+  if (!res.ok) {
+    const { message, code } = await readErrorBody(res);
+    return { kind: 'transient', status: res.status, code, message };
+  }
+
+  let body: { accessToken?: unknown } | null = null;
+  try {
+    body = (await res.json()) as { accessToken?: unknown };
+  }
+  catch {
+    Sentry.captureException(
+      new Error(`auth refresh returned ${res.status} with non-JSON body`),
+    );
+    return { kind: 'rejected' };
+  }
+  if (typeof body?.accessToken === 'string' && body.accessToken !== '') {
+    return { kind: 'ok', accessToken: body.accessToken };
+  }
+  Sentry.captureMessage(
+    'auth refresh returned 2xx without accessToken',
+    'warning',
+  );
+  return { kind: 'rejected' };
+}
+
 // Singleton refresh promise so concurrent 401 responses share one refresh call
 // rather than each racing to consume the rotating refresh cookie.
 // see scenario O.1
-let _refreshPromise: Promise<string | null> | null = null;
+let _refreshPromise: Promise<RefreshResult> | null = null;
 
 /** Reset the singleton refresh promise — test use only. */
 export function _resetRefreshPromise(): void {
   _refreshPromise = null;
 }
 
-async function refreshTokenOnce(): Promise<string | null> {
+async function refreshTokenOnce(): Promise<RefreshResult> {
   if (_refreshPromise) {
     return _refreshPromise;
   }
-  _refreshPromise = fetch(`${getBaseUrl()}/v1/auth/refresh`, {
-    method: 'POST',
-    credentials: 'include',
-  })
-    .then(async (res) => {
-      if (!res.ok) return null;
-      let body: { accessToken?: unknown } | null = null;
-      try {
-        body = (await res.json()) as { accessToken?: unknown };
-      }
-      catch {
-        Sentry.captureException(
-          new Error(`auth refresh returned ${res.status} with non-JSON body`),
-        );
-        return null;
-      }
-      if (typeof body?.accessToken === 'string' && body.accessToken !== '') {
-        return body.accessToken;
-      }
-      Sentry.captureMessage(
-        'auth refresh returned 2xx without accessToken',
-        'warning',
-      );
-      return null;
-    })
-    .finally(() => {
-      _refreshPromise = null;
-    });
+  _refreshPromise = refreshSession().finally(() => {
+    _refreshPromise = null;
+  });
   return _refreshPromise;
 }
 
@@ -106,10 +137,13 @@ async function request<T>(
   });
 
   if (res.status === 401 && !isRetry && !path.startsWith('/auth/')) {
-    const newToken = await refreshTokenOnce();
-    if (newToken && authRef) {
-      authRef.login(newToken);
+    const refresh = await refreshTokenOnce();
+    if (refresh.kind === 'ok' && authRef) {
+      authRef.login(refresh.accessToken);
       return request<T>(method, path, body, true, signal);
+    }
+    if (refresh.kind === 'transient') {
+      throw new ApiError(refresh.message, refresh.status, refresh.code);
     }
     authRef?.logout();
     window.location.href = '/login';

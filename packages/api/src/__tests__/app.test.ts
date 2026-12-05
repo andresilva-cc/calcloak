@@ -514,7 +514,7 @@ describe('rateLimitMiddleware — Redis-backed', () => {
     expect(res.status).toBe(200);
     expect(mockRedisEval).toHaveBeenCalledOnce();
     const calls = mockRedisEval.mock.calls as unknown as unknown[][];
-    expect(calls[0]?.[2]).toBe('ratelimit:1.2.3.4');
+    expect(calls[0]?.[2]).toBe('ratelimit:ip:1.2.3.4');
   });
 
   it('uses a Lua script (eval) for atomic INCR+EXPIRE — no separate incr/expire calls', async () => {
@@ -546,6 +546,23 @@ describe('rateLimitMiddleware — Redis-backed', () => {
     const res = await testApp.request('/ping', { headers: { 'X-Forwarded-For': '1.2.3.4' } });
     expect(res.status).toBe(429);
     expect(res.headers.get('retry-after')).toBe('60');
+  });
+
+  it('global limiter keys signed-in requests by user through createApp (regression: always keyed by IP)', async () => {
+    const { Redis } = await import('ioredis');
+    const redisInstance = new (Redis as unknown as new () => { eval: ReturnType<typeof vi.fn> })();
+    redisInstance.eval.mockClear();
+    redisInstance.eval.mockResolvedValue(1);
+    const { signAccessToken } = await import('../auth/jwt.js');
+    const token = await signAccessToken('user-42', 'user');
+
+    const { createApp } = await import('../index.js');
+    const app = createApp();
+    await app.request('/health/live', { headers: { 'Authorization': `Bearer ${token}`, 'X-Forwarded-For': '10.0.0.1' } });
+
+    const keys = (redisInstance.eval.mock.calls as unknown as unknown[][]).map(call => call[2]);
+    expect(keys).toContain('ratelimit:user:user-42');
+    expect(keys).not.toContain('ratelimit:ip:10.0.0.1');
   });
 
   it('createApp passes a Redis instance from getRedis to createRateLimiter', async () => {

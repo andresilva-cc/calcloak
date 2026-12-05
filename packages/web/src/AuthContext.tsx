@@ -1,8 +1,10 @@
 import * as Sentry from '@sentry/react';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 
 import { setAuthRef } from './api.js';
+import { Button } from './components/ui/button.js';
 import { DEFAULT_LOCALE, LOCALE_STORAGE_KEY, SUPPORTED_LOCALES } from './i18n/config.js';
 import type { SupportedLocale } from './i18n/config.js';
 
@@ -30,6 +32,7 @@ interface AuthProviderProps {
 export function AuthProvider({ children }: AuthProviderProps): React.ReactElement {
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [restoreFailed, setRestoreFailed] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userStatus, setUserStatus] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
@@ -64,7 +67,37 @@ export function AuthProvider({ children }: AuthProviderProps): React.ReactElemen
     });
   }, []);
 
-  // Attempt a silent re-authentication via the refresh cookie on mount.
+  // Only a 401 ends the session; 429, 5xx and network errors keep it and show a retry screen.
+  const restoreSession = useCallback((): void => {
+    const apiBase: string = import.meta.env.VITE_API_BASE_URL as string;
+    setRestoreFailed(false);
+    setLoading(true);
+    fetch(`${apiBase}/v1/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+    })
+      .then(async (res) => {
+        if (res.ok) {
+          const data = await res.json() as { accessToken?: string };
+          if (data.accessToken) {
+            login(data.accessToken);
+          }
+          return;
+        }
+        if (res.status === 401) {
+          localStorage.removeItem(SESSION_FLAG_KEY);
+          return;
+        }
+        setRestoreFailed(true);
+      })
+      .catch(() => {
+        setRestoreFailed(true);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [login]);
+
   useEffect(() => {
     const apiBase: string = import.meta.env.VITE_API_BASE_URL as string;
     if (!apiBase) {
@@ -84,31 +117,8 @@ export function AuthProvider({ children }: AuthProviderProps): React.ReactElemen
       return;
     }
 
-    fetch(`${apiBase}/v1/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-    })
-      .then((res) => {
-        if (res.ok) {
-          return res.json() as Promise<{ accessToken: string }>;
-        }
-        // Refresh token expired or revoked — clear the session flag so future
-        // visits skip the refresh call entirely.
-        localStorage.removeItem(SESSION_FLAG_KEY);
-        return null;
-      })
-      .then((data) => {
-        if (data?.accessToken) {
-          login(data.accessToken);
-        }
-      })
-      .catch(() => {
-        // Silent refresh failed — leave token as null
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [applyLocale, login]);
+    restoreSession();
+  }, [applyLocale, restoreSession]);
 
   // Fetch user profile and update email + status state.
   const fetchMe = useCallback(async (): Promise<void> => {
@@ -189,10 +199,25 @@ export function AuthProvider({ children }: AuthProviderProps): React.ReactElemen
     );
   }
 
+  if (restoreFailed) {
+    return <SessionRestoreError onRetry={restoreSession} />;
+  }
+
   return (
     <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
+  );
+}
+
+function SessionRestoreError({ onRetry }: { onRetry: () => void }): React.ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div role="alert" className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 text-center">
+      <h1 className="text-xl font-semibold text-primary font-heading">{t('errors.something_went_wrong')}</h1>
+      <p className="mt-2 text-sm text-secondary">{t('errors.session_restore_failed')}</p>
+      <Button variant="primary" className="mt-6" onClick={onRetry}>{t('errors.retry')}</Button>
+    </div>
   );
 }
 
