@@ -30,7 +30,7 @@
     "commit-msg": "npx commitlint --edit $1"
   },
   "dependencies": {
-    "@azure/msal-node": "^5.1.1",
+    "@azure/msal-node": "^7.1.0",
     "@radix-ui/react-radio-group": "^1.5.1",
     "@radix-ui/react-switch": "^1.4.1",
     "@radix-ui/react-tabs": "^1.2.1",
