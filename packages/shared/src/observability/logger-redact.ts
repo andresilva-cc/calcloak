@@ -1,5 +1,7 @@
 import pino from 'pino';
 
+import { isFailedQueryMessage, redactQueryParamsIn } from './redact-query-params.js';
+
 const VALID_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 type LogLevel = typeof VALID_LEVELS[number];
 
@@ -101,7 +103,7 @@ export const PINO_REDACT: pino.LoggerOptions['redact'] = {
  * so the parameter type can be tightened to `Error` with no runtime guard needed.
  */
 export function pinoErrSerializer(err: Error): pino.SerializedError {
-  const base = pino.stdSerializers.err(err);
+  let base = pino.stdSerializers.err(err);
 
   // GaxiosError detection: stdlib serializer copies enumerable props, so
   // config/response/request are present on `base` if they were on the Error.
@@ -111,10 +113,36 @@ export function pinoErrSerializer(err: Error): pino.SerializedError {
     && ('config' in base || 'response' in base || 'request' in base)
   ) {
     const { config: _c, request: _req, response: _res, ...safe } = base as Record<string, unknown>;
-    return safe as pino.SerializedError;
+    base = safe as pino.SerializedError;
+  }
+
+  if (isFailedQueryMessage(err.message) || 'params' in err) {
+    return redactFailedQuery(err, base);
   }
 
   return base;
+}
+
+/**
+ * DrizzleQueryError carries the bound values in `.params` and in its message/stack.
+ * Drops `params`, redacts the params line, and keeps `query` (parameterized SQL) plus
+ * the driver error from `.cause` (for the Postgres SQLSTATE), minus its `detail`,
+ * which can echo row values (e.g. "Key (email)=(...) already exists").
+ */
+function redactFailedQuery(err: Error, base: pino.SerializedError): pino.SerializedError {
+  const { params: _params, ...rest } = base as Record<string, unknown>;
+  const safe = rest as pino.SerializedError;
+  if (typeof err.message === 'string') {
+    safe.message = redactQueryParamsIn(safe.message, err.message);
+    if (typeof safe.stack === 'string') {
+      safe.stack = redactQueryParamsIn(safe.stack, err.message);
+    }
+  }
+  if (err.cause instanceof Error) {
+    const { detail: _detail, parameters: _parameters, ...cause } = pinoErrSerializer(err.cause) as Record<string, unknown>;
+    (safe as Record<string, unknown>)['cause'] = cause;
+  }
+  return safe;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { Writable } from 'node:stream';
 
 import pino from 'pino';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { GaxiosError } from 'gaxios';
 import { describe, expect, it } from 'vitest';
 
@@ -317,5 +318,52 @@ describe('PINO_REDACT + pinoErrSerializer', () => {
       expect(out).toContain('Request failed');
       expect(out).toContain('stack');
     });
+  });
+});
+
+describe('pinoErrSerializer — DrizzleQueryError', () => {
+  function makeQueryError(): DrizzleQueryError {
+    const pgError = Object.assign(new Error('duplicate key value violates unique constraint "users_email_key"'), {
+      code: '23505',
+      detail: 'Key (email)=(alice@example.com) already exists.',
+    });
+    return new DrizzleQueryError(
+      'insert into "users" ("email", "refresh_token") values ($1, $2)',
+      ['alice@example.com', 'ENCRYPTED_TOKEN_BLOB'],
+      pgError,
+    );
+  }
+
+  it('drops params and redacts them from message and stack', () => {
+    const { log, getOutput } = makeTestLogger();
+    log.error({ err: makeQueryError() }, 'db write failed');
+
+    const out = getOutput();
+    expect(out).not.toContain('alice@example.com');
+    expect(out).not.toContain('ENCRYPTED_TOKEN_BLOB');
+
+    const { err } = JSON.parse(out.trim()) as { err: Record<string, unknown> };
+    expect(err['params']).toBeUndefined();
+    expect(err['message']).toContain('params: [REDACTED]');
+    expect(err['stack']).toContain('params: [REDACTED]');
+    expect(err['stack']).toContain('    at ');
+  });
+
+  it('keeps the parameterized query and the Postgres code from the cause', () => {
+    const { log, getOutput } = makeTestLogger();
+    log.error({ err: makeQueryError() }, 'db write failed');
+
+    const { err } = JSON.parse(getOutput().trim()) as { err: Record<string, unknown> };
+    expect(err['query']).toBe('insert into "users" ("email", "refresh_token") values ($1, $2)');
+    expect(err['message']).toContain('duplicate key value violates unique constraint');
+    expect(err['cause']).toMatchObject({ code: '23505' });
+    expect((err['cause'] as Record<string, unknown>)['detail']).toBeUndefined();
+  });
+
+  it('leaves errors without a failed query untouched', () => {
+    const err = Object.assign(new Error('boom'), { code: 'ECONNRESET' });
+    const serialized = pinoErrSerializer(err);
+    expect(serialized.message).toBe('boom');
+    expect(serialized['code']).toBe('ECONNRESET');
   });
 });

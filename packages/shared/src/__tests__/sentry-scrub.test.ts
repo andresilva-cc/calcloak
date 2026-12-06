@@ -8,6 +8,24 @@ describe('scrubSentryEvent', () => {
     _resetDedupMap();
   });
 
+  it('redacts DrizzleQueryError params from exception values and params keys', () => {
+    const event = {
+      exception: { values: [{ type: 'DrizzleQueryError', value: 'Failed query: select * from "users" where "email" = $1\nparams: alice@example.com' }] },
+      extra: { params: ['alice@example.com'] },
+      contexts: { DrizzleQueryError: { query: 'select 1', params: ['ENCRYPTED_TOKEN_BLOB'] } },
+    };
+    const result = scrubSentryEvent(event as unknown as ErrorEvent);
+    expect(result!.exception!.values![0]!.value).toBe('Failed query: select * from "users" where "email" = $1\nparams: [REDACTED]');
+    expect(JSON.stringify(result)).not.toMatch(/alice@example\.com|ENCRYPTED_TOKEN_BLOB/);
+    expect((result!.contexts as Record<string, Record<string, unknown>>)['DrizzleQueryError']!['query']).toBe('select 1');
+  });
+
+  it('dedups failed queries that differ only in params', () => {
+    const make = (email: string) => ({ exception: { values: [{ type: 'DrizzleQueryError', value: `Failed query: select 1\nparams: ${email}` }] } }) as unknown as ErrorEvent;
+    expect(scrubSentryEvent(make('a@example.com'))).not.toBeNull();
+    expect(scrubSentryEvent(make('b@example.com'))).toBeNull();
+  });
+
   it('redacts Authorization header at top level', () => {
     const event = {
       request: { headers: { Authorization: 'Bearer secret-token' } },
