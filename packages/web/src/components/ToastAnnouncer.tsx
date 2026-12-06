@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
 // useSonner is a documented public export of sonner (see sonner/dist/index.d.ts)
 import { useSonner } from 'sonner';
 

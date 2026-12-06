@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 
 import type { Redis } from 'ioredis';
 
@@ -14,6 +15,15 @@ vi.mock('pino', () => ({
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
+interface RedisMock {
+  eval: Mock;
+  exists: Mock;
+  del: Mock;
+  set: Mock;
+}
+
+const asRedis = (mock: RedisMock): Redis => mock as unknown as Redis;
+
 // setResult: undefined = 'OK' (default NX success), null = NX already set (duplicate), string = explicit
 function makeRedis(overrides: Partial<{
   evalResult: number;
@@ -22,7 +32,7 @@ function makeRedis(overrides: Partial<{
   setResult: string | null | undefined;
   // evalResults: per-call sequence; first call = capKey, second call = breakerKey
   evalResults: number[];
-}> = {}) {
+}> = {}): RedisMock {
   let evalCallIndex = 0;
   return {
     eval: vi.fn().mockImplementation(() => {
@@ -41,7 +51,7 @@ function makeRedis(overrides: Partial<{
       // missing key ('undefined') means default to 'OK'
       return Promise.resolve('setResult' in overrides ? overrides.setResult : 'OK');
     }),
-  } as unknown as Redis;
+  };
 }
 
 // ─── Tests ───────────────────────────────────────────────────────────────────
@@ -60,7 +70,7 @@ describe('checkAndCountUserWebhook', () => {
     const { checkAndCountUserWebhook, WEBHOOK_USER_CAP_PER_MIN } = await import('../webhook-user-cap.js');
     // evalResult = 1 (first webhook of the minute)
     const redis = makeRedis({ evalResult: 1 });
-    const result = await checkAndCountUserWebhook(redis, 'user-1');
+    const result = await checkAndCountUserWebhook(asRedis(redis), 'user-1');
     expect(result).toEqual({ allowed: true, tripped: false });
     void WEBHOOK_USER_CAP_PER_MIN; // consumed to confirm import works
   });
@@ -68,24 +78,24 @@ describe('checkAndCountUserWebhook', () => {
   it('allows when count equals cap exactly', async () => {
     const { checkAndCountUserWebhook, WEBHOOK_USER_CAP_PER_MIN } = await import('../webhook-user-cap.js');
     const redis = makeRedis({ evalResult: WEBHOOK_USER_CAP_PER_MIN });
-    const result = await checkAndCountUserWebhook(redis, 'user-1');
+    const result = await checkAndCountUserWebhook(asRedis(redis), 'user-1');
     expect(result).toEqual({ allowed: true, tripped: false });
   });
 
   it('counts an over-cap minute once: later webhooks in the same minute do not touch the breaker', async () => {
     const { checkAndCountUserWebhook, WEBHOOK_USER_CAP_PER_MIN } = await import('../webhook-user-cap.js');
     const redis = makeRedis({ evalResults: [WEBHOOK_USER_CAP_PER_MIN + 5] });
-    const result = await checkAndCountUserWebhook(redis, 'user-1');
+    const result = await checkAndCountUserWebhook(asRedis(redis), 'user-1');
     expect(result).toEqual({ allowed: false, tripped: false });
-    expect((redis['eval'] as ReturnType<typeof vi.fn>)).toHaveBeenCalledTimes(1);
-    expect((redis['set'] as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
+    expect(redis.eval).toHaveBeenCalledTimes(1);
+    expect(redis.set).not.toHaveBeenCalled();
   });
 
   it('disallows and does not trip when count exceeds cap (first over-cap minute)', async () => {
     const { checkAndCountUserWebhook, WEBHOOK_USER_CAP_PER_MIN } = await import('../webhook-user-cap.js');
     // first eval = cap counter (cap+1), second eval = breaker counter (1 < CONSEC threshold of 3)
     const redis = makeRedis({ evalResults: [WEBHOOK_USER_CAP_PER_MIN + 1, 1] });
-    const result = await checkAndCountUserWebhook(redis, 'user-1');
+    const result = await checkAndCountUserWebhook(asRedis(redis), 'user-1');
     expect(result).toEqual({ allowed: false, tripped: false });
   });
 
@@ -96,10 +106,10 @@ describe('checkAndCountUserWebhook', () => {
       evalResults: [WEBHOOK_USER_CAP_PER_MIN + 1, WEBHOOK_USER_BREAKER_CONSEC],
       setResult: 'OK', // first NX set → first trip
     });
-    const result = await checkAndCountUserWebhook(redis, 'user-1');
+    const result = await checkAndCountUserWebhook(asRedis(redis), 'user-1');
     expect(result).toEqual({ allowed: false, tripped: true });
     // Paused key should have been SET with EX seconds NX (ioredis overload order)
-    expect((redis['set'] as ReturnType<typeof vi.fn>)).toHaveBeenCalledWith(
+    expect(redis.set).toHaveBeenCalledWith(
       expect.stringContaining('paused'),
       '1',
       'EX',
@@ -114,32 +124,32 @@ describe('checkAndCountUserWebhook', () => {
       evalResults: [WEBHOOK_USER_CAP_PER_MIN + 1, WEBHOOK_USER_BREAKER_CONSEC + 1],
       setResult: null, // NX already set → not first trip
     });
-    const result = await checkAndCountUserWebhook(redis, 'user-1');
+    const result = await checkAndCountUserWebhook(asRedis(redis), 'user-1');
     expect(result).toEqual({ allowed: false, tripped: false });
   });
 
   it('disallows when user is paused (EXISTS > 0)', async () => {
     const { checkAndCountUserWebhook } = await import('../webhook-user-cap.js');
     const redis = makeRedis({ existsResult: 1 });
-    const result = await checkAndCountUserWebhook(redis, 'user-1');
+    const result = await checkAndCountUserWebhook(asRedis(redis), 'user-1');
     expect(result).toEqual({ allowed: false, tripped: false });
     // Should not call eval (short-circuit)
-    expect((redis['eval'] as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
+    expect(redis.eval).not.toHaveBeenCalled();
   });
 
   it('uses correct paused key format', async () => {
     const { checkAndCountUserWebhook } = await import('../webhook-user-cap.js');
     const redis = makeRedis({ existsResult: 0, evalResult: 1 });
-    await checkAndCountUserWebhook(redis, 'user-abc');
-    expect((redis['exists'] as ReturnType<typeof vi.fn>)).toHaveBeenCalledWith('webhook-user:user-abc:paused');
+    await checkAndCountUserWebhook(asRedis(redis), 'user-abc');
+    expect(redis.exists).toHaveBeenCalledWith('webhook-user:user-abc:paused');
   });
 
   it('uses correct rate cap key format with minute bucket', async () => {
     const { checkAndCountUserWebhook } = await import('../webhook-user-cap.js');
     const redis = makeRedis({ evalResult: 1 });
-    await checkAndCountUserWebhook(redis, 'user-abc');
+    await checkAndCountUserWebhook(asRedis(redis), 'user-abc');
     const expectedBucket = Math.floor(Date.now() / 60_000);
-    const [, , key] = (redis.eval as ReturnType<typeof vi.fn>).mock.calls[0] as unknown as [string, number, string];
+    const [, , key] = redis.eval.mock.calls[0] as unknown as [string, number, string];
     expect(key).toBe(`webhook-user:user-abc:${expectedBucket.toString()}`);
   });
 
@@ -147,8 +157,8 @@ describe('checkAndCountUserWebhook', () => {
     const { checkAndCountUserWebhook } = await import('../webhook-user-cap.js');
     const redis = makeRedis({ evalThrows: true });
     // exists succeeds (0), eval throws
-    (redis['exists'] as ReturnType<typeof vi.fn>).mockResolvedValue(0);
-    const result = await checkAndCountUserWebhook(redis, 'user-1');
+    redis.exists.mockResolvedValue(0);
+    const result = await checkAndCountUserWebhook(asRedis(redis), 'user-1');
     expect(result).toEqual({ allowed: true, tripped: false });
   });
 
@@ -158,19 +168,19 @@ describe('checkAndCountUserWebhook', () => {
       evalResults: [WEBHOOK_USER_CAP_PER_MIN + 1, WEBHOOK_USER_BREAKER_CONSEC],
       setResult: 'OK',
     });
-    await checkAndCountUserWebhook(redis, 'user-1');
+    await checkAndCountUserWebhook(asRedis(redis), 'user-1');
     // Order: key, value, 'EX', ttl, 'NX'
-    const [, , , ttl] = (redis.set as ReturnType<typeof vi.fn>).mock.calls[0] as unknown as [string, string, string, number, string];
+    const [, , , ttl] = redis.set.mock.calls[0] as unknown as [string, string, string, number, string];
     expect(ttl).toBe(WEBHOOK_USER_BACKOFF_SECONDS);
   });
 
   it('breaker counter uses Lua atomic INCR+EXPIRE (second eval call targets breaker key)', async () => {
     const { checkAndCountUserWebhook, WEBHOOK_USER_CAP_PER_MIN } = await import('../webhook-user-cap.js');
     const redis = makeRedis({ evalResults: [WEBHOOK_USER_CAP_PER_MIN + 1, 1] });
-    await checkAndCountUserWebhook(redis, 'user-abc');
+    await checkAndCountUserWebhook(asRedis(redis), 'user-abc');
     // eval must have been called twice: once for cap key, once for breaker key
-    expect((redis['eval'] as ReturnType<typeof vi.fn>)).toHaveBeenCalledTimes(2);
-    const [, , breakerKey] = (redis.eval as ReturnType<typeof vi.fn>).mock.calls[1] as unknown as [string, number, string];
+    expect(redis.eval).toHaveBeenCalledTimes(2);
+    const [, , breakerKey] = redis.eval.mock.calls[1] as unknown as [string, number, string];
     expect(breakerKey).toContain('breaker');
   });
 
@@ -180,10 +190,10 @@ describe('checkAndCountUserWebhook', () => {
       evalResults: [WEBHOOK_USER_CAP_PER_MIN + 1, WEBHOOK_USER_BREAKER_CONSEC],
       setResult: 'OK', // first trip
     });
-    await checkAndCountUserWebhook(redis, 'user-1');
+    await checkAndCountUserWebhook(asRedis(redis), 'user-1');
     // del must have been called with the breaker key
-    expect((redis['del'] as ReturnType<typeof vi.fn>)).toHaveBeenCalledOnce();
-    const [delKey] = (redis.del as ReturnType<typeof vi.fn>).mock.calls[0] as unknown as [string];
+    expect(redis.del).toHaveBeenCalledOnce();
+    const [delKey] = redis.del.mock.calls[0] as unknown as [string];
     expect(delKey).toContain('breaker');
   });
 
@@ -193,8 +203,8 @@ describe('checkAndCountUserWebhook', () => {
       evalResults: [WEBHOOK_USER_CAP_PER_MIN + 1, WEBHOOK_USER_BREAKER_CONSEC + 1],
       setResult: null, // NX fails → not first trip
     });
-    await checkAndCountUserWebhook(redis, 'user-1');
-    expect((redis['del'] as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
+    await checkAndCountUserWebhook(asRedis(redis), 'user-1');
+    expect(redis.del).not.toHaveBeenCalled();
   });
 
   it('recovery: after trip+backoff, one over-cap minute does NOT immediately re-trip (breaker was reset)', async () => {
@@ -209,16 +219,16 @@ describe('checkAndCountUserWebhook', () => {
       evalResults: [WEBHOOK_USER_CAP_PER_MIN + 1, WEBHOOK_USER_BREAKER_CONSEC],
       setResult: 'OK',
     });
-    const tripResult = await checkAndCountUserWebhook(tripRedis, 'user-trip');
+    const tripResult = await checkAndCountUserWebhook(asRedis(tripRedis), 'user-trip');
     expect(tripResult).toEqual({ allowed: false, tripped: true });
-    expect((tripRedis['del'] as ReturnType<typeof vi.fn>)).toHaveBeenCalledOnce(); // counter was reset
+    expect(tripRedis.del).toHaveBeenCalledOnce(); // counter was reset
 
     // Step 2+3: after backoff expires, one over-cap minute → breaker counter = 1, not re-tripped
     const recoveryRedis = makeRedis({
       existsResult: 0, // paused flag expired
       evalResults: [WEBHOOK_USER_CAP_PER_MIN + 1, 1], // breaker starts fresh at 1
     });
-    const recoveryResult = await checkAndCountUserWebhook(recoveryRedis, 'user-trip');
+    const recoveryResult = await checkAndCountUserWebhook(asRedis(recoveryRedis), 'user-trip');
     expect(recoveryResult).toEqual({ allowed: false, tripped: false }); // not re-tripped
   });
 
@@ -228,8 +238,8 @@ describe('checkAndCountUserWebhook', () => {
     const userARedis = makeRedis({ existsResult: 1 });
     const userBRedis = makeRedis({ existsResult: 0, evalResults: [1] });
 
-    const resultA = await checkAndCountUserWebhook(userARedis, 'user-A');
-    const resultB = await checkAndCountUserWebhook(userBRedis, 'user-B');
+    const resultA = await checkAndCountUserWebhook(asRedis(userARedis), 'user-A');
+    const resultB = await checkAndCountUserWebhook(asRedis(userBRedis), 'user-B');
 
     expect(resultA).toEqual({ allowed: false, tripped: false });
     expect(resultB.allowed).toBe(true);
@@ -238,8 +248,8 @@ describe('checkAndCountUserWebhook', () => {
   it('per-user key isolation: eval uses per-user key (not shared)', async () => {
     const { checkAndCountUserWebhook } = await import('../webhook-user-cap.js');
     const redis = makeRedis({ evalResults: [1] });
-    await checkAndCountUserWebhook(redis, 'user-X');
-    const [, , key] = (redis.eval as ReturnType<typeof vi.fn>).mock.calls[0] as unknown as [string, number, string];
+    await checkAndCountUserWebhook(asRedis(redis), 'user-X');
+    const [, , key] = redis.eval.mock.calls[0] as unknown as [string, number, string];
     expect(key).toContain('user-X');
     expect(key).not.toContain('user-Y');
   });

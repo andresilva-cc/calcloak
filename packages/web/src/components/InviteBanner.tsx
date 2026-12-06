@@ -1,5 +1,6 @@
 import { Sparkles } from 'lucide-react';
-import React, { useId, useState } from 'react';
+import type React from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from './ui/button.js';

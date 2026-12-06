@@ -781,7 +781,7 @@ describe('GET /v1/users/me/export', () => {
 
   it('returns 401 when not authenticated', async () => {
     const mockDb = makeExportMockDb();
-    const app = await makeApp(mockDb as never);
+    const app = await makeApp(mockDb);
 
     const res = await app.request('/v1/users/me/export');
 
@@ -790,7 +790,7 @@ describe('GET /v1/users/me/export', () => {
 
   it('returns 200 with export payload for authenticated user', async () => {
     const mockDb = makeExportMockDb();
-    const app = await makeApp(mockDb as never);
+    const app = await makeApp(mockDb);
 
     const res = await app.request('/v1/users/me/export', {
       headers: { Authorization: FAKE_TOKEN },
@@ -811,7 +811,7 @@ describe('GET /v1/users/me/export', () => {
 
   it('sets Content-Disposition attachment header', async () => {
     const mockDb = makeExportMockDb();
-    const app = await makeApp(mockDb as never);
+    const app = await makeApp(mockDb);
 
     const res = await app.request('/v1/users/me/export', {
       headers: { Authorization: FAKE_TOKEN },
@@ -824,7 +824,7 @@ describe('GET /v1/users/me/export', () => {
 
   it('does not include secret columns in user profile', async () => {
     const mockDb = makeExportMockDb();
-    const app = await makeApp(mockDb as never);
+    const app = await makeApp(mockDb);
 
     const res = await app.request('/v1/users/me/export', {
       headers: { Authorization: FAKE_TOKEN },
@@ -838,7 +838,7 @@ describe('GET /v1/users/me/export', () => {
 
   it('does not include secret token columns in accounts', async () => {
     const mockDb = makeExportMockDb();
-    const app = await makeApp(mockDb as never);
+    const app = await makeApp(mockDb);
 
     const res = await app.request('/v1/users/me/export', {
       headers: { Authorization: FAKE_TOKEN },
@@ -858,7 +858,7 @@ describe('GET /v1/users/me/export', () => {
 
   it('does not include syncToken or reverseSyncToken in calendars/mappings', async () => {
     const mockDb = makeExportMockDb();
-    const app = await makeApp(mockDb as never);
+    const app = await makeApp(mockDb);
 
     const res = await app.request('/v1/users/me/export', {
       headers: { Authorization: FAKE_TOKEN },
@@ -907,7 +907,7 @@ describe('GET /v1/users/me/export', () => {
       update: vi.fn(),
       delete: vi.fn(),
     };
-    const app = await makeApp(mockDb as never);
+    const app = await makeApp(mockDb);
 
     const res = await app.request('/v1/users/me/export', {
       headers: { Authorization: FAKE_TOKEN },
@@ -943,7 +943,7 @@ describe('GET /v1/users/me/export', () => {
       update: vi.fn(),
       delete: vi.fn(),
     };
-    const app = await makeApp(mockDb as never);
+    const app = await makeApp(mockDb);
 
     const res = await app.request('/v1/users/me/export', {
       headers: { Authorization: FAKE_TOKEN },
@@ -972,7 +972,7 @@ describe('GET /v1/users/me/export', () => {
       update: vi.fn(),
       delete: vi.fn(),
     };
-    const app = await makeApp(mockDb as never);
+    const app = await makeApp(mockDb);
 
     const res = await app.request('/v1/users/me/export', {
       headers: { Authorization: FAKE_TOKEN },
@@ -1002,7 +1002,7 @@ describe('GET /v1/users/me/export', () => {
       update: vi.fn(),
       delete: vi.fn(),
     };
-    const app = await makeApp(mockDb as never);
+    const app = await makeApp(mockDb);
 
     const res = await app.request('/v1/users/me/export', {
       headers: { Authorization: FAKE_TOKEN },
@@ -1020,7 +1020,7 @@ describe('GET /v1/users/me/export', () => {
   it('returns 429 when per-user export rate limit is exceeded', async () => {
     mockCheckRedisRateLimit.mockResolvedValueOnce(false);
     const mockDb = makeExportMockDb();
-    const app = await makeApp(mockDb as never);
+    const app = await makeApp(mockDb);
 
     const res = await app.request('/v1/users/me/export', {
       headers: { Authorization: FAKE_TOKEN },

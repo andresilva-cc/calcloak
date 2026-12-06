@@ -128,7 +128,7 @@ describe('sendActionRequiredEmail', () => {
   });
 
   it('returns early without touching Redis when RESEND_API_KEY is unset', async () => {
-    vi.stubEnv('RESEND_API_KEY', undefined as unknown as string);
+    vi.stubEnv('RESEND_API_KEY', undefined);
 
     const { sendActionRequiredEmail } = await import('../notificationEmail.js');
     await sendActionRequiredEmail({} as never, {
@@ -144,7 +144,7 @@ describe('sendActionRequiredEmail', () => {
   });
 
   it('returns early without touching Redis when EMAIL_FROM is unset', async () => {
-    vi.stubEnv('EMAIL_FROM', undefined as unknown as string);
+    vi.stubEnv('EMAIL_FROM', undefined);
 
     const { sendActionRequiredEmail } = await import('../notificationEmail.js');
     await sendActionRequiredEmail({} as never, {
@@ -160,7 +160,7 @@ describe('sendActionRequiredEmail', () => {
   });
 
   it('returns early without calling getRedis/getUserContact/sendEmail when REDIS_URL is unset', async () => {
-    vi.stubEnv('REDIS_URL', undefined as unknown as string);
+    vi.stubEnv('REDIS_URL', undefined);
 
     const { sendActionRequiredEmail } = await import('../notificationEmail.js');
     await sendActionRequiredEmail({} as never, {
@@ -227,7 +227,7 @@ describe('sendActionRequiredEmail', () => {
   });
 
   it('builds relative CTA when WEB_BASE_URL is unset', async () => {
-    vi.stubEnv('WEB_BASE_URL', undefined as unknown as string);
+    vi.stubEnv('WEB_BASE_URL', undefined);
     mockRedisSet.mockResolvedValue('OK');
     mockGetUserContact.mockResolvedValue({ email: 'user@example.com', locale: null });
 

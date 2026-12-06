@@ -2,7 +2,7 @@
 // Tests focused on the a11y contract of the Radix Dialog mobile menu:
 // focus management, aria-hidden background, inert overlay.
 import '@testing-library/jest-dom/vitest';
-import React from 'react';
+import type React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';

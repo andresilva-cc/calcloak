@@ -19,7 +19,7 @@ describe.skipIf(!TEST_DATABASE_URL)('findOrCreateUser against Postgres', () => {
   beforeEach(async () => {
     vi.stubEnv('JWT_SECRET', 'x'.repeat(48));
     vi.stubEnv('REDIS_URL', 'redis://localhost:6379');
-    vi.stubEnv('INVITE_ONLY_REGISTRATION', undefined as unknown as string);
+    vi.stubEnv('INVITE_ONLY_REGISTRATION', undefined);
     await db.execute('TRUNCATE users, invite_codes CASCADE');
   });
 

@@ -1,5 +1,5 @@
 import { Globe } from 'lucide-react';
-import React from 'react';
+import type React from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { LOCALE_STORAGE_KEY, SUPPORTED_LOCALES } from '../i18n/config.js';

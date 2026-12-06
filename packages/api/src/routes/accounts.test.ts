@@ -3198,7 +3198,7 @@ describe('getWebBaseUrl — uses WEB_BASE_URL env var (no localhost fallback)', 
     const mockDb = makeMockDb();
     const app = await makeApp(mockDb);
     // Override WEB_BASE_URL after the module is imported — getWebBaseUrl() reads it at call time
-    vi.stubEnv('WEB_BASE_URL', undefined as unknown as string);
+    vi.stubEnv('WEB_BASE_URL', undefined);
 
     const res = await runCallback(app,
       '/v1/accounts/connect/google/callback?error=access_denied',

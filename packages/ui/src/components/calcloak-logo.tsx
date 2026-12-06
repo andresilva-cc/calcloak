@@ -1,5 +1,5 @@
 import { Slot, Slottable } from '@radix-ui/react-slot';
-import React from 'react';
+import type React from 'react';
 
 import { cn } from '../lib/utils';
 

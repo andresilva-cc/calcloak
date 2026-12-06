@@ -1,6 +1,6 @@
 import { Worker } from 'bullmq';
 import * as Sentry from '@sentry/node';
-import { isTransientNetworkError } from '@calcloak/shared/errorCode';
+import { getErrorCode, isTransientNetworkError } from '@calcloak/shared/errorCode';
 
 import { db } from '../db/index.js';
 import { createRepository } from '../db/repository.js';
@@ -17,7 +17,7 @@ import { reconcileReauthNotifications } from './notifications.js';
 
 // deploy migration-window race; self-heals next daily run.
 function isUndefinedTableError(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === '42P01';
+  return getErrorCode(err) === '42P01';
 }
 
 // Lock duration constants — BullMQ default is 30 s, too short for long-running jobs.

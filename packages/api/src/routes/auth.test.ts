@@ -195,7 +195,7 @@ describe('GET /v1/auth/config', () => {
   });
 
   it('returns { inviteOnly: true } when INVITE_ONLY_REGISTRATION is not set (gate on by default)', async () => {
-    vi.stubEnv('INVITE_ONLY_REGISTRATION', undefined as unknown as string);
+    vi.stubEnv('INVITE_ONLY_REGISTRATION', undefined);
     const app = makeApp(makeMockDb());
     const res = await app.request('/v1/auth/config');
     expect(res.status).toBe(200);
@@ -580,7 +580,7 @@ describe('POST /v1/auth/verify — token path', () => {
   });
 
   it('creates new user with status=pending_invite when INVITE_ONLY_REGISTRATION is not set', async () => {
-    vi.stubEnv('INVITE_ONLY_REGISTRATION', undefined as unknown as string);
+    vi.stubEnv('INVITE_ONLY_REGISTRATION', undefined);
     mockConsumeToken.mockResolvedValueOnce({
       email: 'newuser@example.com',
       nonce: 'test-nonce-hex',
@@ -602,7 +602,7 @@ describe('POST /v1/auth/verify — token path', () => {
   });
 
   it('makes the first account on an empty instance an active admin, inside a locked transaction', async () => {
-    vi.stubEnv('INVITE_ONLY_REGISTRATION', undefined as unknown as string);
+    vi.stubEnv('INVITE_ONLY_REGISTRATION', undefined);
     mockConsumeToken.mockResolvedValueOnce({
       email: 'first@example.com',
       nonce: 'test-nonce-hex',
@@ -1160,7 +1160,7 @@ describe('refresh_token cookie attributes — SameSite / Secure', () => {
       vi.stubEnv('NODE_ENV', nodeEnv);
     }
     else {
-      vi.stubEnv('NODE_ENV', undefined as unknown as string);
+      vi.stubEnv('NODE_ENV', undefined);
     }
     vi.stubEnv('JWT_SECRET', VALID_JWT_SECRET);
     mockConsumeToken.mockResolvedValue({

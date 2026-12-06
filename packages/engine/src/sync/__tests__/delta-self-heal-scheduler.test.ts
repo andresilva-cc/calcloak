@@ -406,7 +406,7 @@ describe('runWindowRefreshCycle — DeltaSyncFailedError routes through handleDe
 
     mockRunInitialSync.mockRejectedValue(new DeltaSyncFailedError(srcCalId, 'forward', cause));
 
-    await runWindowRefreshCycle('user-1', null as never, null as never);
+    await runWindowRefreshCycle('user-1', null as never, null);
 
     expect(testStore.calendars.get(srcCalId)!.consecutiveDeltaFailures).toBe(1);
     expect(testStore.syncMappings.get(mappingId)!.pausedAt).toBeNull();

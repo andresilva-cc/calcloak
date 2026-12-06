@@ -218,7 +218,7 @@ describe('sweepAllUsers', () => {
     seedUserInStore({ userId: 'u2', calendarExternalId: 'cal-u2', accessRole: 'writer' });
 
     const buildProvider: ProviderFactory = vi.fn().mockResolvedValue(
-      mockProvider as unknown as CalendarProvider,
+      mockProvider,
     );
 
     const summary = await sweepAllUsers(fakeDb, { dryRun: false }, repo, buildProvider);
@@ -236,7 +236,7 @@ describe('sweepAllUsers', () => {
     seedUserInStore({ userId: 'u2', calendarExternalId: 'cal-owner', accessRole: 'owner' });
 
     const buildProvider: ProviderFactory = vi.fn().mockResolvedValue(
-      mockProvider as unknown as CalendarProvider,
+      mockProvider,
     );
 
     const summary = await sweepAllUsers(fakeDb, { dryRun: false }, repo, buildProvider);
@@ -251,7 +251,7 @@ describe('sweepAllUsers', () => {
     seedUserInStore({ userId: 'u1', calendarExternalId: 'cal-null', accessRole: null });
 
     const buildProvider: ProviderFactory = vi.fn().mockResolvedValue(
-      mockProvider as unknown as CalendarProvider,
+      mockProvider,
     );
 
     const summary = await sweepAllUsers(fakeDb, { dryRun: false }, repo, buildProvider);
@@ -304,7 +304,7 @@ describe('sweepAllUsers', () => {
     ]);
 
     const buildProvider: ProviderFactory = vi.fn().mockResolvedValue(
-      mockProvider as unknown as CalendarProvider,
+      mockProvider,
     );
 
     const summary = await sweepAllUsers(fakeDb, { dryRun: false }, repo, buildProvider);
@@ -360,7 +360,7 @@ describe('sweepAllUsers', () => {
     ]);
 
     const buildProvider: ProviderFactory = vi.fn().mockResolvedValue(
-      mockProvider as unknown as CalendarProvider,
+      mockProvider,
     );
 
     const summary = await sweepAllUsers(fakeDb, { dryRun: false }, repo, buildProvider);
@@ -381,7 +381,7 @@ describe('sweepAllUsers', () => {
     ]);
 
     const buildProvider: ProviderFactory = vi.fn().mockResolvedValue(
-      mockProvider as unknown as CalendarProvider,
+      mockProvider,
     );
 
     const summary = await sweepAllUsers(fakeDb, { dryRun: true }, repo, buildProvider);
@@ -400,7 +400,7 @@ describe('sweepAllUsers', () => {
       // u1's account fails auth
       .mockRejectedValueOnce(new Error('NeedsReauthError'))
       // u2's account succeeds
-      .mockResolvedValueOnce(mockProvider as unknown as CalendarProvider);
+      .mockResolvedValueOnce(mockProvider);
 
     const summary = await sweepAllUsers(fakeDb, { dryRun: false }, repo, buildProvider);
 

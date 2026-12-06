@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 
 import { useBrowserLocale } from '../../hooks/useBrowserLocale.js';
 import { PublicHeader } from '../PublicHeader.js';

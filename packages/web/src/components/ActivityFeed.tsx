@@ -1,5 +1,6 @@
 import { Activity, ArrowRight, Check, ChevronDown, Loader2, X } from 'lucide-react';
-import React, { useCallback, useRef } from 'react';
+import type React from 'react';
+import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDistanceToNow } from 'date-fns';
 import { enUS } from 'date-fns/locale';

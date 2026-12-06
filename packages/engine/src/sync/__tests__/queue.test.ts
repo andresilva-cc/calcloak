@@ -876,7 +876,7 @@ describe('queue defaultJobOptions eviction policy', () => {
     const mod = await import('../queue.js');
 
     for (const resetFn of resetFns) {
-      (mod[resetFn] as () => void)();
+      (mod[resetFn])();
     }
 
     MockQueue.mockClear();
@@ -942,7 +942,7 @@ describe('queue job-options profile', () => {
     const mod = await import('../queue.js');
 
     for (const r of cleanupResets) {
-      (mod[r] as () => void)();
+      (mod[r])();
     }
     MockQueue.mockClear();
 
@@ -1024,7 +1024,7 @@ describe('queue retry defaults', () => {
     const mod = await import('../queue.js');
 
     for (const r of nonSyncResets) {
-      (mod[r] as () => void)();
+      (mod[r])();
     }
     MockQueue.mockClear();
 
@@ -1415,7 +1415,7 @@ describe('queue error handler', () => {
   it('every queue getter registers exactly one error listener', async () => {
     const mod = await import('../queue.js');
     for (const resetFn of allResetFns) {
-      (mod[resetFn] as () => void)();
+      (mod[resetFn])();
     }
     mockOn.mockClear();
 

@@ -1,6 +1,7 @@
 import { Mail, MailCheck } from 'lucide-react';
 import type { FormEvent } from 'react';
-import React, { useEffect, useRef, useState } from 'react';
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';

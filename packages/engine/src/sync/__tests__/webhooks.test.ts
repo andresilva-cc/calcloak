@@ -419,7 +419,7 @@ describe('renewMicrosoftSubscription', () => {
       resourceId: null,
     });
 
-    await renewMicrosoftSubscription(existingSub as never, msProvider, mockDb);
+    await renewMicrosoftSubscription(existingSub, msProvider, mockDb);
 
     expect(mockRenewGraphSubscription).toHaveBeenCalledOnce();
     const callArg = (mockRenewGraphSubscription.mock.calls as unknown as [{ subscriptionId: string; expirationDateTime: string }][])[0]?.[0];
@@ -433,7 +433,7 @@ describe('renewMicrosoftSubscription', () => {
     const { renewMicrosoftSubscription } = await import('../webhooks.js');
     const existingSub = makeWebhookSub({ provider: 'microsoft', externalSubscriptionId: 'ms-sub-id-1', resourceId: null });
 
-    await renewMicrosoftSubscription(existingSub as never, msProvider, mockDb);
+    await renewMicrosoftSubscription(existingSub, msProvider, mockDb);
 
     expect(mockUpdateWebhookSubscription).toHaveBeenCalledOnce();
     const [updateId, updateData] = (mockUpdateWebhookSubscription.mock.calls as unknown as [string, { expiresAt: Date }][])[0] ?? [];
@@ -445,7 +445,7 @@ describe('renewMicrosoftSubscription', () => {
     const { renewMicrosoftSubscription } = await import('../webhooks.js');
     const existingSub = makeWebhookSub({ provider: 'microsoft', externalSubscriptionId: 'ms-sub-id-1', resourceId: null });
 
-    const result = await renewMicrosoftSubscription(existingSub as never, msProvider, mockDb);
+    const result = await renewMicrosoftSubscription(existingSub, msProvider, mockDb);
 
     expect(result.externalSubscriptionId).toBe('ms-sub-id-1');
   });
@@ -458,7 +458,7 @@ describe('renewMicrosoftSubscription', () => {
     const { renewMicrosoftSubscription } = await import('../webhooks.js');
     const existingSub = makeWebhookSub({ provider: 'microsoft', externalSubscriptionId: 'ms-sub-id-1', resourceId: null });
 
-    await renewMicrosoftSubscription(existingSub as never, msProvider, mockDb);
+    await renewMicrosoftSubscription(existingSub, msProvider, mockDb);
 
     expect(mockUpdateWebhookSubscription).toHaveBeenCalledOnce();
     const [, updateData] = (mockUpdateWebhookSubscription.mock.calls as unknown as [string, { expiresAt: Date }][])[0] ?? [];
@@ -649,7 +649,7 @@ describe('renewMicrosoftSubscription — clientState re-sent', () => {
       channelToken: 'enc:my-client-state',
     });
 
-    await renewMicrosoftSubscription(existingSub as never, msProvider, mockDb);
+    await renewMicrosoftSubscription(existingSub, msProvider, mockDb);
 
     const callArg = (mockRenewGraphSubscription.mock.calls as unknown as [{ clientState?: string }][])[0]?.[0];
     // decrypt mock removes 'enc:' prefix
@@ -665,7 +665,7 @@ describe('renewMicrosoftSubscription — clientState re-sent', () => {
       channelToken: null,
     });
 
-    await renewMicrosoftSubscription(existingSub as never, msProvider, mockDb);
+    await renewMicrosoftSubscription(existingSub, msProvider, mockDb);
 
     const callArg = (mockRenewGraphSubscription.mock.calls as unknown as [{ clientState?: string }][])[0]?.[0];
     expect(callArg?.clientState).toBeUndefined();
@@ -722,7 +722,7 @@ describe('createSubscriptionsForAccount', () => {
   });
 
   it('skips subscription creation and logs a warning when WEBHOOK_CALLBACK_BASE_URL is not set', async () => {
-    vi.stubEnv('WEBHOOK_CALLBACK_BASE_URL', undefined as unknown as string);
+    vi.stubEnv('WEBHOOK_CALLBACK_BASE_URL', undefined);
     const { createSubscriptionsForAccount } = await import('../webhooks.js');
 
     await createSubscriptionsForAccount('acc-1', 'google', googleProvider, mockDb);
@@ -932,7 +932,7 @@ describe('ensureSubscriptionsForSourceCalendars', () => {
 
   it('creates a subscription for a source calendar that has no existing subscription', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     const { ensureSubscriptionsForSourceCalendars } = await import('../webhooks.js');
 
@@ -946,7 +946,7 @@ describe('ensureSubscriptionsForSourceCalendars', () => {
 
   it('only creates subscriptions for source calendars missing one (positive + negative case)', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     // Two source calendars; one already has a subscription
     mockGetSourceCalendarIdsWithMappings.mockResolvedValue(['cal-internal-1', 'cal-internal-2']);
@@ -964,7 +964,7 @@ describe('ensureSubscriptionsForSourceCalendars', () => {
 
   it('skips and logs WARN when calendar is not found in db', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     mockGetSourceCalendarIdsWithMappings.mockResolvedValue(['cal-missing']);
     mockGetCalendarById.mockResolvedValue(undefined);
@@ -1004,7 +1004,7 @@ describe('ensureSubscriptionsForSourceCalendars', () => {
 
   it('does not throw when subscription creation fails — best-effort', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     mockInsertWebhookSubscription.mockRejectedValueOnce(new Error('network error'));
     const { ensureSubscriptionsForSourceCalendars } = await import('../webhooks.js');
@@ -1018,7 +1018,7 @@ describe('ensureSubscriptionsForSourceCalendars', () => {
 
   it('continues to the next calendar when one creation fails', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     mockGetSourceCalendarIdsWithMappings.mockResolvedValue(['cal-internal-1', 'cal-internal-2']);
     // Return different calendars for each getCalendarById call
@@ -1037,7 +1037,7 @@ describe('ensureSubscriptionsForSourceCalendars', () => {
   });
 
   it('skips when WEBHOOK_CALLBACK_BASE_URL is not set', async () => {
-    vi.stubEnv('WEBHOOK_CALLBACK_BASE_URL', undefined as unknown as string);
+    vi.stubEnv('WEBHOOK_CALLBACK_BASE_URL', undefined);
     const { ensureSubscriptionsForSourceCalendars } = await import('../webhooks.js');
 
     await ensureSubscriptionsForSourceCalendars(mockDb, null);
@@ -1224,7 +1224,7 @@ describe('runWebhookRenewal', () => {
   });
 
   it('returns early and logs a warning when WEBHOOK_CALLBACK_BASE_URL is not set', async () => {
-    vi.stubEnv('WEBHOOK_CALLBACK_BASE_URL', undefined as unknown as string);
+    vi.stubEnv('WEBHOOK_CALLBACK_BASE_URL', undefined);
     mockGetExpiringWebhookSubscriptions.mockResolvedValue([makeWebhookSub()]);
     const { runWebhookRenewal } = await import('../webhooks.js');
 
@@ -1255,7 +1255,7 @@ describe('runWebhookRenewal', () => {
 
   it('renews a google subscription expiring within 24 hours and updates expires_at', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     const expiringSub = makeWebhookSub({
       expiresAt: new Date(Date.now() + 1 * 60 * 60 * 1000), // 1 hour from now
@@ -1296,7 +1296,7 @@ describe('runWebhookRenewal', () => {
 
   it('deletes the subscription row and logs WARN when renewal API fails', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     mockGetExpiringWebhookSubscriptions.mockResolvedValue([makeWebhookSub()]);
     const cal = getCalendarMock();
@@ -1318,7 +1318,7 @@ describe('runWebhookRenewal', () => {
 
   it('does not throw when renewal API fails — worker does not crash', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     mockGetExpiringWebhookSubscriptions.mockResolvedValue([makeWebhookSub()]);
     const cal = getCalendarMock();
@@ -1342,7 +1342,7 @@ describe('runWebhookRenewal', () => {
 
   it('continues to the next subscription when one renewal fails', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     const sub1 = makeWebhookSub({ id: 'sub-1', expiresAt: new Date(Date.now() + 1 * 60 * 60 * 1000) });
     const sub2 = makeWebhookSub({ id: 'sub-2', expiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000) });
@@ -1480,7 +1480,7 @@ describe('runWebhookRenewal', () => {
 
   it('calls ensureSubscriptionsForSourceCalendars at the end when there are no expiring subscriptions', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     mockGetExpiringWebhookSubscriptions.mockResolvedValue([]);
     // One source calendar with no existing subscription → ensure step creates one
@@ -1496,7 +1496,7 @@ describe('runWebhookRenewal', () => {
 
   it('calls ensureSubscriptionsForSourceCalendars at the end even when subscriptions are renewed', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     const expiringSub = makeWebhookSub({ expiresAt: new Date(Date.now() + 1 * 60 * 60 * 1000) });
     mockGetExpiringWebhookSubscriptions.mockResolvedValue([expiringSub]);
@@ -1583,7 +1583,7 @@ describe('ensureSubscriptionForCalendar', () => {
   });
 
   it('does nothing when WEBHOOK_CALLBACK_BASE_URL is not set', async () => {
-    vi.stubEnv('WEBHOOK_CALLBACK_BASE_URL', undefined as unknown as string);
+    vi.stubEnv('WEBHOOK_CALLBACK_BASE_URL', undefined);
     const { ensureSubscriptionForCalendar } = await import('../webhooks.js');
 
     await ensureSubscriptionForCalendar('cal-internal-1', mockDb, null);
@@ -1602,7 +1602,7 @@ describe('ensureSubscriptionForCalendar', () => {
 
   it('creates a subscription when the calendar has no existing subscription', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     const { ensureSubscriptionForCalendar } = await import('../webhooks.js');
 
@@ -1618,7 +1618,7 @@ describe('ensureSubscriptionForCalendar', () => {
     // cal-internal-2 has no subscription; verify the O(1) lookup is scoped to the requested calendar
     mockGetWebhookSubscriptionByCalendarId.mockResolvedValue(undefined);
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     const { ensureSubscriptionForCalendar } = await import('../webhooks.js');
     mockGetCalendarById.mockResolvedValue({ ...calRow, id: 'cal-internal-2', externalId: 'external-2' });
@@ -1659,7 +1659,7 @@ describe('ensureSubscriptionForCalendar', () => {
 
   it('does not throw when subscription creation fails — best-effort', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     mockInsertWebhookSubscription.mockRejectedValueOnce(new Error('API error'));
     const { ensureSubscriptionForCalendar } = await import('../webhooks.js');
@@ -1678,7 +1678,7 @@ describe('ensureSubscriptionForCalendar', () => {
     mockDeleteWebhookSubscription.mockResolvedValue(undefined);
 
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     // Simulate a transient failure during the recreate (insert/provider call)
     mockInsertWebhookSubscription.mockRejectedValueOnce(new Error('transient DB error'));
@@ -1694,7 +1694,7 @@ describe('ensureSubscriptionForCalendar', () => {
   // non-force path stays best-effort (no throw)
   it('force=false: swallows errors from subscription creation (best-effort reconciler path)', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     mockInsertWebhookSubscription.mockRejectedValueOnce(new Error('transient error'));
     const { ensureSubscriptionForCalendar } = await import('../webhooks.js');
@@ -1710,7 +1710,7 @@ describe('ensureSubscriptionForCalendar', () => {
     mockInsertWebhookSubscription.mockResolvedValue(makeWebhookSub({ id: 'sub-fresh', externalSubscriptionId: 'new-channel-id' }));
 
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     const { ensureSubscriptionForCalendar } = await import('../webhooks.js');
     await ensureSubscriptionForCalendar('cal-internal-1', mockDb, null, true);
@@ -1746,7 +1746,7 @@ describe('ensureSubscriptionForCalendar', () => {
     mockInsertWebhookSubscription.mockResolvedValue(makeWebhookSub({ id: 'sub-new', externalSubscriptionId: 'new-channel-id' }));
 
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     const { ensureSubscriptionForCalendar } = await import('../webhooks.js');
     await ensureSubscriptionForCalendar('cal-internal-1', mockDb, null, true);
@@ -1832,7 +1832,7 @@ describe('ensureSubscriptionForCalendar — race / onConflictDoNothing (O.59)', 
 
   it('Google: loser of concurrent race revokes its orphan channel via stopChannel (O.59)', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     // Constraint-enforcing mock: first insert wins, second returns undefined
     mockInsertWebhookSubscription.mockImplementation(makeConstraintInsertMock());
@@ -1873,7 +1873,7 @@ describe('ensureSubscriptionForCalendar — race / onConflictDoNothing (O.59)', 
 
   it('Google: winner of concurrent race does NOT call stopChannel (O.59)', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     // Only one call — first insert always wins, no conflict
     mockInsertWebhookSubscription.mockResolvedValueOnce(makeWebhookSub({ externalSubscriptionId: 'channel-winner' }));
@@ -1893,7 +1893,7 @@ describe('ensureSubscriptionForCalendar — race / onConflictDoNothing (O.59)', 
 
   it('Google: orphan revoke failure is logged as WARN and does not throw (best-effort cleanup)', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: makeMockOAuth2Client() });
 
     mockInsertWebhookSubscription.mockImplementation(makeConstraintInsertMock());
 
@@ -2259,7 +2259,7 @@ describe('reauthorizeSubscriptionForId', () => {
   it('logs a warning and returns without throwing when the token provider is not microsoft', async () => {
     const { ensureValidToken } = await import('../../auth/tokenManager.js');
     // ensureValidToken returns a google token (shouldn't happen for a Microsoft sub, but guard exists)
-    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: new OAuth2Client() as never });
+    vi.mocked(ensureValidToken).mockResolvedValue({ provider: 'google', client: new OAuth2Client() });
 
     const { reauthorizeSubscriptionForId } = await import('../webhooks.js');
 
