@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import { CalcloakLogo } from './CalcloakLogo.js';
 import { LocaleSelector } from './LocaleSelector.js';

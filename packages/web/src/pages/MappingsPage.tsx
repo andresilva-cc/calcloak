@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowLeftRight, ArrowRight, Calendar, Check, ChevronDown, Info, Link, MoreHorizontal, Pause, Pencil, Play, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { formatDistance, formatDistanceToNow } from 'date-fns';
@@ -788,7 +788,7 @@ export function MappingsPage(): React.ReactElement {
                     description={t('mappings.no_accounts_for_mapping_body')}
                     action={{
                       label: t('mappings.no_accounts_for_mapping_link'),
-                      onClick: () => { navigate('/accounts'); },
+                      onClick: () => { void navigate('/accounts'); },
                     }}
                   />
                 )

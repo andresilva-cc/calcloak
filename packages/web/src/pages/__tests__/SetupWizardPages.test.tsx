@@ -2,8 +2,8 @@
 import '@testing-library/jest-dom/vitest';
 import type React from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import type * as ReactRouterDom from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
+import type * as ReactRouterDom from 'react-router';
 import type { MockInstance } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -32,7 +32,7 @@ vi.mock('react-i18next', () => ({
 const mockNavigate = vi.fn();
 const mockSetSearchParams = vi.fn();
 
-vi.mock('react-router-dom', async (importOriginal) => {
+vi.mock('react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof ReactRouterDom>();
   return {
     ...actual,

@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Trans, useTranslation } from 'react-i18next';
 

@@ -2,7 +2,7 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Check } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { enUS } from 'date-fns/locale';
@@ -407,7 +407,7 @@ export function DashboardPage(): React.ReactElement {
                   syncCooldownSecs={syncCooldownSecs}
                   dotAcknowledge={dotAcknowledge}
                   onSyncNow={() => { void handleSyncNow(); }}
-                  onAddMapping={() => { navigate('/mappings?new'); }}
+                  onAddMapping={() => { void navigate('/mappings?new'); }}
                 />
 
                 {health.state !== 'empty' && (

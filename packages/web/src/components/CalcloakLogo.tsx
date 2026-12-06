@@ -1,6 +1,6 @@
 import { CalcloakLogo as BrandLogo } from '@calcloak/ui/calcloak-logo';
 import type React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
 interface CalcloakLogoProps {

@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/react';
 import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter } from 'react-router';
 import { Toaster } from 'sonner';
 
 // Self-hosted fonts: no request to Google from users' browsers.
