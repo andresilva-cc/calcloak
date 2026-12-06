@@ -34,7 +34,7 @@ type TFunctionLoose = (key: string, options?: Record<string, string>) => string;
 
 export function NotificationItem({ notification, onMarkRead, onNavigate, onDismiss }: NotificationItemProps): React.ReactElement {
   const { t: tTyped, i18n } = useTranslation();
-  const t = tTyped as TFunctionLoose;
+  const t = tTyped as unknown as TFunctionLoose;
   const isRead = notification.readAt !== null;
 
   function safeNavigate(url: string): void {

@@ -153,7 +153,7 @@ function statusBadgeVariant(status: string): 'success' | 'error' | 'info' {
 export function AccountsPage(): React.ReactElement {
   const { t: tTyped } = useTranslation();
   // Cast to loose type to allow new i18n keys not yet in the locale file
-  const t = tTyped as (key: string, options?: Record<string, unknown>) => string;
+  const t = tTyped as unknown as (key: string, options?: Record<string, unknown>) => string;
   const { isPending } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();

@@ -72,7 +72,7 @@ function AccountRowSkeleton(): React.ReactElement {
 export function SetupAccountsPage(): React.ReactElement {
   const { t: tTyped } = useTranslation();
   // Cast to loose type to allow new i18n keys not yet in the locale file
-  const t = tTyped as (key: string, options?: Record<string, unknown>) => string;
+  const t = tTyped as unknown as (key: string, options?: Record<string, unknown>) => string;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [accounts, setAccounts] = useState<Account[]>([]);
