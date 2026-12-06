@@ -1,6 +1,6 @@
 import type React from 'react';
 import { lazy, Suspense, useEffect } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 
 import { useAuth } from './AuthContext.js';
 import { Spinner } from './components/ui/spinner.js';

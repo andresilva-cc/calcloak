@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 
 import { SESSION_EMAIL_KEY } from '../auth-constants.js';
 import { api, ApiError } from '../api.js';

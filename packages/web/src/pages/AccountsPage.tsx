@@ -1,7 +1,7 @@
 import { ChevronDown, Link2, Plus, RefreshCw, Unplug } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
@@ -313,7 +313,7 @@ export function AccountsPage(): React.ReactElement {
     if (disconnectMappings.length === 0) {
       // No mappings to pause — navigate to /mappings so user can manage from there
       setDisconnectTarget(null);
-      navigate('/mappings');
+      void navigate('/mappings');
       return;
     }
     setDisconnectTarget(null);

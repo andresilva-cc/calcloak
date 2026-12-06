@@ -1,7 +1,7 @@
 import { ArrowRight, ChevronLeft, ChevronRight, Info, Link2 } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 

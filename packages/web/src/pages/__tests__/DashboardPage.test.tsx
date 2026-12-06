@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import type React from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type * as ReactRouterDom from 'react-router-dom';
+import type * as ReactRouterDom from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockApiGet, mockApiPost, mockAuthState } = vi.hoisted(() => ({
@@ -21,7 +21,7 @@ vi.mock('react-i18next', () => ({
 
 const mockNavigate = vi.fn();
 
-vi.mock('react-router-dom', async (importOriginal) => {
+vi.mock('react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof ReactRouterDom>();
   return {
     ...actual,

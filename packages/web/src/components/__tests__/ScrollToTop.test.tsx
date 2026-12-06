@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render } from '@testing-library/react';
-import { MemoryRouter, useNavigate } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../../App.js';
@@ -79,7 +79,7 @@ describe('ScrollToTop', () => {
     const callsBefore = scrollToSpy.mock.calls.length;
 
     // Navigate to the same path with a hash — scrollTo must NOT fire
-    navigate('/login#section');
+    void navigate('/login#section');
 
     // Wait briefly for any effects to flush, then assert no new calls
     await vi.waitFor(() => {
@@ -109,7 +109,7 @@ describe('ScrollToTop', () => {
     const callsBefore = scrollToSpy.mock.calls.length;
 
     // Navigate to a different route — use an unknown path (404, no auth guard)
-    navigate('/does-not-exist');
+    void navigate('/does-not-exist');
 
     // scrollTo should be called again after navigation
     await vi.waitFor(() => {
