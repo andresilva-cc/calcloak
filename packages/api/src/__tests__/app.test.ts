@@ -82,31 +82,31 @@ describe('Hono API app', () => {
 
   describe('createApp', () => {
     it('throws when DATABASE_URL is missing', async () => {
-      vi.stubEnv('DATABASE_URL', undefined as unknown as string);
+      vi.stubEnv('DATABASE_URL', undefined);
       const { createApp } = await import('../index.js');
       expect(() => createApp()).toThrow(/DATABASE_URL/);
     }, 15000);
 
     it('throws when JWT_SECRET is missing', async () => {
-      vi.stubEnv('JWT_SECRET', undefined as unknown as string);
+      vi.stubEnv('JWT_SECRET', undefined);
       const { createApp } = await import('../index.js');
       expect(() => createApp()).toThrow(/JWT_SECRET/);
     });
 
     it('throws when ENCRYPTION_KEY is missing', async () => {
-      vi.stubEnv('ENCRYPTION_KEY', undefined as unknown as string);
+      vi.stubEnv('ENCRYPTION_KEY', undefined);
       const { createApp } = await import('../index.js');
       expect(() => createApp()).toThrow(/ENCRYPTION_KEY/);
     });
 
     it('throws when REDIS_URL is missing', async () => {
-      vi.stubEnv('REDIS_URL', undefined as unknown as string);
+      vi.stubEnv('REDIS_URL', undefined);
       const { createApp } = await import('../index.js');
       expect(() => createApp()).toThrow(/REDIS_URL/);
     });
 
     it('throws when WEB_BASE_URL is missing', async () => {
-      vi.stubEnv('WEB_BASE_URL', undefined as unknown as string);
+      vi.stubEnv('WEB_BASE_URL', undefined);
       const { createApp } = await import('../index.js');
       expect(() => createApp()).toThrow(/WEB_BASE_URL/);
     });
@@ -657,7 +657,7 @@ describe('POST /v1/webhooks/google — channel token verification', () => {
       getAccountById: vi.fn().mockResolvedValue({ id: 'acc-1', userId: 'user-1' }),
     } as never);
     vi.mocked(getSyncQueue).mockReturnValue({} as never);
-    vi.mocked(enqueueCalendarSync).mockResolvedValue(undefined as never);
+    vi.mocked(enqueueCalendarSync).mockResolvedValue(undefined);
 
     const { createApp } = await import('../index.js');
     const app = createApp();
@@ -693,7 +693,7 @@ describe('POST /v1/webhooks/google — channel token verification', () => {
       getAccountById: vi.fn().mockResolvedValue({ id: 'acc-1', userId: 'user-1' }),
     } as never);
     vi.mocked(getSyncQueue).mockReturnValue({} as never);
-    vi.mocked(enqueueCalendarSync).mockResolvedValue(undefined as never);
+    vi.mocked(enqueueCalendarSync).mockResolvedValue(undefined);
 
     const { createApp } = await import('../index.js');
     const app = createApp();
@@ -727,7 +727,7 @@ describe('POST /v1/webhooks/google — channel token verification', () => {
       getAccountById: vi.fn().mockResolvedValue({ id: 'acc-1', userId: 'user-1' }),
     } as never);
     vi.mocked(getSyncQueue).mockReturnValue({} as never);
-    vi.mocked(enqueueCalendarSync).mockResolvedValue(undefined as never);
+    vi.mocked(enqueueCalendarSync).mockResolvedValue(undefined);
 
     const { createApp } = await import('../index.js');
     const app = createApp();
@@ -778,7 +778,7 @@ describe('POST /v1/webhooks/microsoft — clientState verification', () => {
       updateCalendarSyncToken: vi.fn().mockResolvedValue(undefined),
     } as never);
     vi.mocked(getSyncQueue).mockReturnValue({} as never);
-    vi.mocked(enqueueCalendarSync).mockResolvedValue(undefined as never);
+    vi.mocked(enqueueCalendarSync).mockResolvedValue(undefined);
 
     const { createApp } = await import('../index.js');
     const app = createApp();
@@ -815,7 +815,7 @@ describe('POST /v1/webhooks/microsoft — clientState verification', () => {
       updateCalendarSyncToken: vi.fn().mockResolvedValue(undefined),
     } as never);
     vi.mocked(getSyncQueue).mockReturnValue({} as never);
-    vi.mocked(enqueueCalendarSync).mockResolvedValue(undefined as never);
+    vi.mocked(enqueueCalendarSync).mockResolvedValue(undefined);
 
     const { createApp } = await import('../index.js');
     const app = createApp();
@@ -850,7 +850,7 @@ describe('POST /v1/webhooks/microsoft — clientState verification', () => {
       updateCalendarSyncToken: vi.fn().mockResolvedValue(undefined),
     } as never);
     vi.mocked(getSyncQueue).mockReturnValue({} as never);
-    vi.mocked(enqueueCalendarSync).mockResolvedValue(undefined as never);
+    vi.mocked(enqueueCalendarSync).mockResolvedValue(undefined);
 
     const { createApp } = await import('../index.js');
     const app = createApp();

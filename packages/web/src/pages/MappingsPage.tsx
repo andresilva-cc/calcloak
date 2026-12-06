@@ -6,8 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { formatDistance, formatDistanceToNow } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 
-import type { ParseKeys } from 'i18next';
-
 import type { AccountResponse, BusyBlockType, CalendarResponse, CalendarsResponse, PatchMappingResponse, SyncMappingResponse } from '@calcloak/shared/types';
 import { SYNC_MAPPING_NAME_MAX_LEN } from '@calcloak/shared/types';
 
@@ -537,10 +535,10 @@ export function MappingsPage(): React.ReactElement {
       setSelectedIds(new Set());
       setBulkDeleteOpen(false);
       if (result.deleted.length > 0) {
-        toast.success(t('mappings.bulk_delete_success' as ParseKeys, { count: result.deleted.length }));
+        toast.success(t('mappings.bulk_delete_success', { count: result.deleted.length }));
       }
       if (result.skipped.length > 0) {
-        toast.warning(t('mappings.bulk_delete_partial_skipped' as ParseKeys, { count: result.skipped.length }));
+        toast.warning(t('mappings.bulk_delete_partial_skipped', { count: result.skipped.length }));
       }
     }
     catch (err) {
@@ -1033,7 +1031,7 @@ export function MappingsPage(): React.ReactElement {
       >
         <div
           role="region"
-          aria-label={t('mappings.bulk_selected_count' as ParseKeys, { count: selectedIds.size })}
+          aria-label={t('mappings.bulk_selected_count', { count: selectedIds.size })}
           aria-live="polite"
           aria-atomic="true"
           className={[
@@ -1044,7 +1042,7 @@ export function MappingsPage(): React.ReactElement {
           ].join(' ')}
         >
           <span className="text-sm font-medium text-primary">
-            {t('mappings.bulk_selected_count' as ParseKeys, { count: selectedIds.size })}
+            {t('mappings.bulk_selected_count', { count: selectedIds.size })}
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -1161,9 +1159,9 @@ export function MappingsPage(): React.ReactElement {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t('mappings.bulk_delete_title' as ParseKeys, { count: selectedIds.size })}</DialogTitle>
+            <DialogTitle>{t('mappings.bulk_delete_title', { count: selectedIds.size })}</DialogTitle>
             <DialogDescription>
-              {t('mappings.bulk_delete_description' as ParseKeys, { count: selectedIds.size })}
+              {t('mappings.bulk_delete_description', { count: selectedIds.size })}
             </DialogDescription>
           </DialogHeader>
           <DialogBody>
@@ -1194,7 +1192,7 @@ export function MappingsPage(): React.ReactElement {
                       {t('mappings.bulk_deleting')}
                     </>
                   )
-                : t('mappings.bulk_delete_confirm' as ParseKeys, { count: selectedIds.size })}
+                : t('mappings.bulk_delete_confirm', { count: selectedIds.size })}
             </Button>
           </DialogFooter>
         </DialogContent>

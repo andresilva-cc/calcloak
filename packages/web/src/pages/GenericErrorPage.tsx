@@ -1,5 +1,5 @@
 import { AlertCircle } from 'lucide-react';
-import React from 'react';
+import type React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 

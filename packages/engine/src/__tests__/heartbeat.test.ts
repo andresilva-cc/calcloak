@@ -93,8 +93,8 @@ describe('writeHeartbeat', () => {
   });
 
   it('falls back to commitSha=dev when no release SHA is set', async () => {
-    vi.stubEnv('RELEASE_SHA', undefined as unknown as string);
-    vi.stubEnv('RAILWAY_GIT_COMMIT_SHA', undefined as unknown as string);
+    vi.stubEnv('RELEASE_SHA', undefined);
+    vi.stubEnv('RAILWAY_GIT_COMMIT_SHA', undefined);
     const { writeHeartbeat } = await import('../index.js');
     await writeHeartbeat();
     const calls = upsertHeartbeatMock.mock.calls as unknown as [{ commitSha: string }][];
@@ -121,7 +121,7 @@ describe('warnIfWebhookCallbackUnset', () => {
   });
 
   it('returns true and calls Sentry.captureMessage with warning severity when env var is absent', async () => {
-    vi.stubEnv('WEBHOOK_CALLBACK_BASE_URL', undefined as unknown as string);
+    vi.stubEnv('WEBHOOK_CALLBACK_BASE_URL', undefined);
     const { warnIfWebhookCallbackUnset } = await import('../index.js');
 
     const result = warnIfWebhookCallbackUnset({ });

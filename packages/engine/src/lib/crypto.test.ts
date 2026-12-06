@@ -13,7 +13,7 @@ describe('crypto', () => {
 
   describe('encrypt/decrypt throw when ENCRYPTION_KEY is absent at call time', () => {
     it('encrypt throws when ENCRYPTION_KEY is not set', async () => {
-      vi.stubEnv('ENCRYPTION_KEY', undefined as unknown as string);
+      vi.stubEnv('ENCRYPTION_KEY', undefined);
       const { encrypt } = await import('./crypto.js');
       expect(() => encrypt('hello')).toThrow(
         /ENCRYPTION_KEY must be a 64-character hex string/,
@@ -45,7 +45,7 @@ describe('crypto', () => {
     });
 
     it('includes the generation hint in the error message', async () => {
-      vi.stubEnv('ENCRYPTION_KEY', undefined as unknown as string);
+      vi.stubEnv('ENCRYPTION_KEY', undefined);
       const { encrypt } = await import('./crypto.js');
       expect(() => encrypt('hello')).toThrow(
         /node -e "console\.log\(require\('crypto'\)\.randomBytes\(32\)\.toString\('hex'\)\)"/,

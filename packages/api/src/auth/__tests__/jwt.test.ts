@@ -29,7 +29,7 @@ describe('jwt', () => {
     });
 
     it('throws when JWT_SECRET is not set', async () => {
-      vi.stubEnv('JWT_SECRET', undefined as unknown as string);
+      vi.stubEnv('JWT_SECRET', undefined);
       const { signAccessToken } = await import('../jwt.js');
       await expect(signAccessToken('user-123', 'user')).rejects.toThrow(
         /JWT_SECRET must be at least 32 characters/,

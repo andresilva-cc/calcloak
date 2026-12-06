@@ -1,4 +1,5 @@
-import React, { lazy, Suspense, useEffect } from 'react';
+import type React from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
 import { useAuth } from './AuthContext.js';

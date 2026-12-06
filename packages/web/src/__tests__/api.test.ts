@@ -13,7 +13,7 @@ describe('api — VITE_API_BASE_URL must be set at load time', () => {
   });
 
   it('throws when VITE_API_BASE_URL is not set', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', undefined as unknown as string);
+    vi.stubEnv('VITE_API_BASE_URL', undefined);
     await expect(import('../api.js')).rejects.toThrow('VITE_API_BASE_URL is not set');
   });
 

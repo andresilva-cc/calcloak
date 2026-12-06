@@ -841,7 +841,7 @@ describe('ensureValidToken — error classification (Google)', () => {
       statusText: 'Service Unavailable',
       data: {},
       headers: {},
-      config: {} as never,
+      config: {},
       request: {} as never,
     });
     mockRefreshAccessToken.mockRejectedValue(transientError);
@@ -860,7 +860,7 @@ describe('ensureValidToken — error classification (Google)', () => {
       statusText: 'Too Many Requests',
       data: {},
       headers: {},
-      config: {} as never,
+      config: {},
       request: {} as never,
     });
     mockRefreshAccessToken.mockRejectedValue(transientError);
@@ -923,7 +923,7 @@ describe('ensureValidToken — error classification (Google)', () => {
       statusText: 'Bad Request',
       data: { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' },
       headers: {},
-      config: {} as never,
+      config: {},
       request: {} as never,
     });
     mockRefreshAccessToken.mockRejectedValue(terminalError);
@@ -1608,8 +1608,8 @@ describe('token_refresh_outcome — structured log on each refresh path (Google)
       status: 503,
       statusText: 'Service Unavailable',
       data: {},
-      headers: {} as never,
-      config: {} as never,
+      headers: {},
+      config: {},
       request: {} as never,
     });
     mockRefreshAccessToken.mockRejectedValue(transientErr);
@@ -1725,8 +1725,8 @@ describe('token_refresh_outcome — structured log on each refresh path (Microso
       status: 503,
       statusText: 'Service Unavailable',
       data: {},
-      headers: {} as never,
-      config: {} as never,
+      headers: {},
+      config: {},
       request: {} as never,
     });
     mockAcquireTokenSilent.mockRejectedValue(transientErr);
@@ -1797,7 +1797,7 @@ describe('makeTokensRefreshedCallback — conditional write under concurrency', 
       providerTenantId: '',
     });
 
-    const updateSpy = vi.spyOn(repo, 'updateAccountTokens').mockResolvedValue(undefined as never);
+    const updateSpy = vi.spyOn(repo, 'updateAccountTokens').mockResolvedValue(undefined);
 
     const cb = makeTokensRefreshedCallback(repo, account.id, account.email, 'test');
     const newExpiry = currentExpiry + 3600;
@@ -1823,7 +1823,7 @@ describe('makeTokensRefreshedCallback — conditional write under concurrency', 
       providerTenantId: '',
     });
 
-    const updateSpy = vi.spyOn(repo, 'updateAccountTokens').mockResolvedValue(undefined as never);
+    const updateSpy = vi.spyOn(repo, 'updateAccountTokens').mockResolvedValue(undefined);
 
     const cb = makeTokensRefreshedCallback(repo, account.id, account.email, 'test');
     // Same expiry — should not clobber
@@ -1847,7 +1847,7 @@ describe('makeTokensRefreshedCallback — conditional write under concurrency', 
       providerTenantId: '',
     });
 
-    const updateSpy = vi.spyOn(repo, 'updateAccountTokens').mockResolvedValue(undefined as never);
+    const updateSpy = vi.spyOn(repo, 'updateAccountTokens').mockResolvedValue(undefined);
 
     const cb = makeTokensRefreshedCallback(repo, account.id, account.email, 'test');
     // Stale expiry (older than what's already in DB) — must not clobber

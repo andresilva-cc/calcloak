@@ -1,5 +1,7 @@
 import type { ErrorEvent } from '@sentry/core';
 
+import { isFailedQueryMessage, redactQueryParams } from './redact-query-params.js';
+
 // Sentry dedup: drop repeated events within DEDUP_WINDOW_MS to protect quota.
 export const DEDUP_WINDOW_MS = 60_000; // 1 minute
 export const DEDUP_MAP_MAX_SIZE = 1_000;
@@ -81,6 +83,8 @@ const REDACTED_KEYS = new Set([
   'access_token',
   'password',
   'token',
+  // DrizzleQueryError bound values (extraErrorData copies them into contexts)
+  'params',
 ]);
 
 /**
@@ -172,6 +176,9 @@ function scrub(obj: unknown, depth: number): void {
  *     encountered during the recursive walk.
  */
 export function scrubSentryEvent(event: ErrorEvent): ErrorEvent | null {
+  // Before dedup, so failures that differ only in bound values share a key.
+  redactFailedQueryText(event);
+
   const now = Date.now();
 
   // Opportunistic eviction of stale entries to keep the map from growing
@@ -205,4 +212,16 @@ export function scrubSentryEvent(event: ErrorEvent): ErrorEvent | null {
   }
   scrub(event, 0);
   return event;
+}
+
+/** Redacts DrizzleQueryError bound values ("Failed query: ...\nparams: ...") from event text. */
+function redactFailedQueryText(event: ErrorEvent): void {
+  for (const value of event.exception?.values ?? []) {
+    if (isFailedQueryMessage(value.value)) {
+      value.value = redactQueryParams(value.value);
+    }
+  }
+  if (isFailedQueryMessage(event.message)) {
+    event.message = redactQueryParams(event.message);
+  }
 }

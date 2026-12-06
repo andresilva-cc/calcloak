@@ -291,7 +291,7 @@ describe('sync worker requestId propagation', () => {
     createSyncWorker('redis://localhost:6379');
 
     const processor = getCapturedProcessor();
-    await processor({ data: { userId: 'user-rid', requestId: 'req-abc-123' } } as never);
+    await processor({ data: { userId: 'user-rid', requestId: 'req-abc-123' } });
 
     expect(mockEngineLogger.child).toHaveBeenCalledWith(
       expect.objectContaining({ requestId: 'req-abc-123' }),
@@ -1406,6 +1406,21 @@ describe('cleanup-audit-events worker job processor', () => {
     if (!processor) throw new Error('Worker constructor was not called');
 
     await expect(processor({ id: 'job-audit-cleanup-42p01' })).resolves.toBeUndefined();
+  });
+
+  // drizzle-orm >= 0.44 wraps driver errors in DrizzleQueryError, with the SQLSTATE on `.cause`
+  it('resolves when the 42P01 error is wrapped by drizzle (code on .cause)', async () => {
+    const undefinedTableError = Object.assign(new Error('relation "audit_events" does not exist'), { code: '42P01' });
+    mockPruneAuditEvents.mockRejectedValueOnce(new Error('Failed query: delete from "audit_events"', { cause: undefinedTableError }));
+
+    const { createCleanupAuditEventsWorker } = await import('../worker.js');
+    createCleanupAuditEventsWorker('redis://localhost:6379');
+
+    const calls = MockWorker.mock.calls as unknown as [string, (job: { id?: string }) => Promise<void>, unknown][];
+    const processor = calls[0]?.[1];
+    if (!processor) throw new Error('Worker constructor was not called');
+
+    await expect(processor({ id: 'job-audit-cleanup-42p01-wrapped' })).resolves.toBeUndefined();
   });
 
   // deploy migration-window race
