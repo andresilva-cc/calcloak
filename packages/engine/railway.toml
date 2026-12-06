@@ -1,6 +1,6 @@
 [build]
 buildCommand = "npm -w @calcloak/engine run typecheck"
-watchPatterns = ["/packages/engine/**", "/packages/shared/**"]
+watchPatterns = ["/packages/engine/**", "/packages/shared/**", "/package.json", "/package-lock.json"]
 
 [deploy]
 startCommand = "npm --workspace @calcloak/engine run start"
