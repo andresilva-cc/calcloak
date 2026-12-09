@@ -34,6 +34,10 @@ CI runs the same commands, plus a migration-file consistency check, a migration 
 
 Please don’t open public issues for vulnerabilities. See [SECURITY.md](.github/SECURITY.md).
 
+## Code of conduct
+
+Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## License
 
 By contributing, you agree that your contributions are licensed under [AGPL-3.0-only](LICENSE).

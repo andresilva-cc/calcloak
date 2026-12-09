@@ -1,0 +1,37 @@
+name: Feature request
+description: Suggest something Calcloak should do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Calcloak copies only start and end times as "Busy". Ideas that would copy event details to another calendar are out of scope.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How you'd like it to work.
+    validations:
+      required: true
+  - type: dropdown
+    id: providers
+    attributes:
+      label: Providers involved
+      multiple: true
+      options:
+        - Google Calendar
+        - Outlook.com
+        - Microsoft 365
+        - Not provider-specific
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds or other approaches you've tried.
