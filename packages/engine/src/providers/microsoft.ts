@@ -182,8 +182,8 @@ function mapGraphEvent(event: GraphEvent, includeDriftFields = false): CalendarE
     base.hasConferencing = event.onlineMeeting != null;
     // MS uses categories for color; colorId is not a standard Graph field
     base.colorId = event.colorCategory ?? null;
-    // MS reminder: if isReminderOn=true and reminderMinutesBeforeStart !== 15 (Graph default)
-    base.hasCustomReminders = event.isReminderOn === true && event.reminderMinutesBeforeStart !== 15;
+    // Busy blocks carry no reminders.
+    base.hasCustomReminders = event.isReminderOn === true;
     base.msCategories = Array.isArray(event.categories) ? event.categories : [];
   }
 
@@ -419,8 +419,7 @@ export class MicrosoftCalendarProvider implements CalendarProvider {
       body: { contentType: 'text', content: '' },
       location: { displayName: '' },
       attendees: [],
-      isReminderOn: true,
-      reminderMinutesBeforeStart: 15,
+      isReminderOn: false,
       categories: [],
       colorCategory: null,
       isOnlineMeeting: false,
@@ -490,8 +489,7 @@ export class MicrosoftCalendarProvider implements CalendarProvider {
       body: { contentType: 'text', content: '' },
       location: { displayName: '' },
       attendees: [],
-      isReminderOn: true,
-      reminderMinutesBeforeStart: 15,
+      isReminderOn: false,
       categories: [],
       colorCategory: null,
       isOnlineMeeting: false,

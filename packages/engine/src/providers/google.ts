@@ -57,8 +57,8 @@ function mapEvent(event: calendar_v3.Schema$Event, includeDriftFields = false): 
     base.hasAttendees = Array.isArray(event.attendees) && event.attendees.length > 0;
     base.hasConferencing = event.conferenceData != null;
     base.colorId = event.colorId ?? null;
-    // Custom reminders: either useDefault=false with overrides, or useDefault=false without overrides
-    base.hasCustomReminders = event.reminders?.useDefault === false;
+    // Busy blocks carry no reminders; a missing field is not treated as drift to avoid a revert loop.
+    base.hasCustomReminders = event.reminders?.useDefault === true || (event.reminders?.overrides?.length ?? 0) > 0;
   }
 
   return base;
@@ -258,6 +258,8 @@ export class GoogleCalendarProvider implements CalendarProvider {
         transparency: 'opaque',
         start,
         end,
+        // No reminders: the source calendar already alerts, and a reminder lets clients like Calendar.app write a deleted block back.
+        reminders: { useDefault: false, overrides: [] },
         extendedProperties: { private: privateProps },
       };
       if (typed && busyBlockType === 'outOfOffice') {
@@ -366,7 +368,7 @@ export class GoogleCalendarProvider implements CalendarProvider {
           location: null,
           attendees: [],
           colorId: null,
-          reminders: { useDefault: true },
+          reminders: { useDefault: false, overrides: [] },
         },
       }), 3, 1000);
     }

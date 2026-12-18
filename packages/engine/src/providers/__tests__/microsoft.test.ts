@@ -1065,4 +1065,36 @@ describe('MicrosoftCalendarProvider', () => {
       expect((caughtErr as Record<string, unknown>)['retryAfter']).toBeUndefined();
     });
   });
+
+  describe('busy block reminders', () => {
+    it('creates busy blocks with reminders off', async () => {
+      fetchMock.mockResolvedValueOnce(mockJsonResponse({ id: 'new-evt-id' }, 201));
+      await provider.createBusyBlock({
+        calendarId: 'cal-1',
+        start: { dateTime: '2026-03-15T09:00:00Z' },
+        end: { dateTime: '2026-03-15T10:00:00Z' },
+      });
+      const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+      const body = JSON.parse(options.body as string) as Record<string, unknown>;
+      expect(body['isReminderOn']).toBe(false);
+      expect(body).not.toHaveProperty('reminderMinutesBeforeStart');
+    });
+
+    it.each([
+      [true, true],
+      [false, false],
+    ])('flags isReminderOn=%s as drift: %s', async (isReminderOn, expected) => {
+      fetchMock.mockResolvedValueOnce(mockJsonResponse({
+        value: [{
+          id: 'managed-1',
+          isReminderOn,
+          start: { dateTime: '2026-03-15T09:00:00', timeZone: 'UTC' },
+          end: { dateTime: '2026-03-15T10:00:00', timeZone: 'UTC' },
+          singleValueExtendedProperties: [{ id: MANAGED_PROPERTY_ID, value: 'true' }],
+        }],
+      }));
+      const [event] = await provider.listManagedEvents({ calendarId: 'cal-1' });
+      expect(event!.hasCustomReminders).toBe(expected);
+    });
+  });
 });

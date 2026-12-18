@@ -488,6 +488,48 @@ describe('GoogleCalendarProvider', () => {
     });
   });
 
+  describe('busy block reminders', () => {
+    it('creates busy blocks with no reminders', async () => {
+      mockInsert.mockResolvedValueOnce({ data: { id: 'new-evt-id' } });
+      await provider.createBusyBlock({
+        calendarId: 'cal-1',
+        start: { dateTime: '2026-03-15T09:00:00Z' },
+        end: { dateTime: '2026-03-15T10:00:00Z' },
+      });
+      const callArg = (mockInsert.mock.calls as unknown as Array<[{ requestBody: { reminders: unknown } }]>)[0]?.[0];
+      expect(callArg?.requestBody.reminders).toEqual({ useDefault: false, overrides: [] });
+    });
+
+    it('clears reminders when reverting a busy block', async () => {
+      mockPatch.mockResolvedValueOnce({ data: {} });
+      await provider.updateBusyBlock({
+        calendarId: 'cal-1',
+        eventId: 'evt-1',
+        currentIsAllDay: false,
+        start: { dateTime: '2026-03-15T09:00:00Z' },
+        end: { dateTime: '2026-03-15T10:00:00Z' },
+      });
+      const callArg = (mockPatch.mock.calls as unknown as Array<[{ requestBody: { reminders: unknown } }]>)[0]?.[0];
+      expect(callArg?.requestBody.reminders).toEqual({ useDefault: false, overrides: [] });
+    });
+
+    it.each([
+      [{ useDefault: true }, true],
+      [{ useDefault: false, overrides: [{ method: 'popup', minutes: 5 }] }, true],
+      [{ useDefault: false }, false],
+      [undefined, false],
+    ])('flags reminders %j as drift: %s', async (reminders, expected) => {
+      mockList.mockResolvedValueOnce({
+        data: {
+          items: [{ id: 'managed-1', reminders, extendedProperties: { private: { calcloak_managed: 'true' } } }],
+          nextPageToken: null,
+        },
+      });
+      const [event] = await provider.listManagedEvents({ calendarId: 'cal-1' });
+      expect(event!.hasCustomReminders).toBe(expected);
+    });
+  });
+
   // ─── deleteBusyBlock ─────────────────────────────────────────────────────────
 
   describe('deleteBusyBlock()', () => {
