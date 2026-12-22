@@ -35,7 +35,7 @@
     "@radix-ui/react-switch": "^1.4.1",
     "@radix-ui/react-tabs": "^1.2.1",
     "@radix-ui/react-tooltip": "^1.4.1",
-    "bullmq": "^5.71.1",
+    "bullmq": "^6.9.0",
     "drizzle-orm": "^0.45.4",
     "gaxios": "6.7.1",
     "google-auth-library": "^9.15.1",
